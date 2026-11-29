@@ -1,7 +1,7 @@
 // Version is defined only in version.json. Cache refresh occurs when the user confirms an update.
 const CACHE = 'attendance-static';
 const STAGING = 'attendance-staging';
-const CORE = ['./','./index.html','./style.css','./age-analysis.css','./script.js','./visitation-export.js','./age-analysis.js','./offline-update.js','./site.webmanifest','./version.json','./xlsx.full.min.js','./icon-192.png','./icon-512.png'];
+const CORE = ['./','./index.html','./style.css','./age-analysis.css','./script.js','./visitation-export.js','./age-analysis.js','./offline-update.js','./site.webmanifest','./version.json','./xlsx.full.min.js','./icon-192.png','./icon-512.png','./icon-32.png','./apple-touch-icon.png','./favicon.ico','./header-wheat.jpg'];
 async function downloadAssets(){
   const stage = await caches.open(STAGING);
   await Promise.all(CORE.map(async path => {
@@ -15,7 +15,11 @@ async function downloadAssets(){
 async function activateAssets(){
   const stage=await downloadAssets();
   const target=await caches.open(CACHE);
-  for(const req of await stage.keys()) await target.put(req, await stage.match(req));
+  const fresh=await stage.keys();
+  const keep=new Set(fresh.map(req=>req.url));
+  for(const req of fresh) await target.put(req, await stage.match(req));
+  // Remove files no longer in CORE (e.g. old header-wheat.png) so they stop using storage.
+  for(const req of await target.keys()) if(!keep.has(req.url)) await target.delete(req);
   await caches.delete(STAGING);
 }
 self.addEventListener('install', event => {

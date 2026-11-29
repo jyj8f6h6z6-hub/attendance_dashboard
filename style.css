@@ -1254,7 +1254,7 @@ select:focus-visible {
       rgba(255, 253, 246, .24) 70%,
       rgba(255, 253, 246, 0) 100%
     ),
-    url("header-wheat.png") center 52% / cover no-repeat;
+    url("header-wheat.jpg") center 52% / cover no-repeat;
   color: #173744;
 }
 
@@ -1340,7 +1340,7 @@ select:focus-visible {
         rgba(255, 253, 246, .18) 74%,
         rgba(255, 253, 246, 0) 100%
       ),
-      url("header-wheat.png") 58% 52% / cover no-repeat;
+      url("header-wheat.jpg") 58% 52% / cover no-repeat;
   }
 
   .topbar > div {
@@ -1372,7 +1372,7 @@ select:focus-visible {
         rgba(255, 253, 246, .20) 76%,
         rgba(255, 253, 246, 0) 100%
       ),
-      url("header-wheat.png") 60% center / cover no-repeat;
+      url("header-wheat.jpg") 60% center / cover no-repeat;
   }
 
   .topbar > div {
@@ -1423,7 +1423,7 @@ select:focus-visible {
         rgba(255, 253, 246, .18) 77%,
         rgba(255, 253, 246, 0) 100%
       ),
-      url("header-wheat.png") 62% center / cover no-repeat;
+      url("header-wheat.jpg") 62% center / cover no-repeat;
   }
 
   .topbar h1 {
