@@ -1,7 +1,8 @@
 // Version is defined only in version.json. Cache refresh occurs when the user confirms an update.
 const CACHE = 'attendance-static';
 const STAGING = 'attendance-staging';
-const CORE = ['./','./index.html','./style.css','./age-analysis.css','./script.js','./visitation-export.js','./age-analysis.js','./offline-update.js','./site.webmanifest','./version.json','./xlsx.full.min.js','./icon-192.png','./icon-512.png','./icon-32.png','./apple-touch-icon.png','./favicon.ico','./header-wheat.jpg'];
+const DATA_FILE = 'data.enc'; // 網站加密資料：先抓網路取得最新資料，離線時用上次的快取
+const CORE = ['./','./index.html','./style.css','./age-analysis.css','./script.js','./visitation-export.js','./data-vault.js','./age-analysis.js','./offline-update.js','./site.webmanifest','./version.json','./xlsx.full.min.js','./icon-192.png','./icon-512.png','./icon-32.png','./apple-touch-icon.png','./favicon.ico','./header-wheat.jpg'];
 async function downloadAssets(){
   const stage = await caches.open(STAGING);
   await Promise.all(CORE.map(async path => {
@@ -19,7 +20,7 @@ async function activateAssets(){
   const keep=new Set(fresh.map(req=>req.url));
   for(const req of fresh) await target.put(req, await stage.match(req));
   // Remove files no longer in CORE (e.g. old header-wheat.png) so they stop using storage.
-  for(const req of await target.keys()) if(!keep.has(req.url)) await target.delete(req);
+  for(const req of await target.keys()) if(!keep.has(req.url) && !req.url.endsWith('/'+DATA_FILE)) await target.delete(req);
   await caches.delete(STAGING);
 }
 self.addEventListener('install', event => {
@@ -54,6 +55,17 @@ self.addEventListener('fetch',event=>{
   if(req.method!=='GET')return;
   const url=new URL(req.url);
   if(url.origin!==self.location.origin)return;
+  if(url.pathname.endsWith('/'+DATA_FILE)){
+    event.respondWith((async()=>{
+      try{
+        const response=await fetch(new Request(req,{cache:'no-store'}));
+        if(response.ok){const cache=await caches.open(CACHE);await cache.put(url.href,response.clone());}
+        else if(response.status===404){await (await caches.open(CACHE)).delete(url.href);}
+        return response;
+      }catch(e){return (await caches.match(url.href))||Response.error();}
+    })());
+    return;
+  }
   if(url.pathname.endsWith('/version.json')){
     event.respondWith(fetch(new Request(req,{cache:'no-store'})).catch(()=>caches.match(req)));
     return;

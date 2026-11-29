@@ -1887,3 +1887,49 @@ body.list-mode .full-mode-only { display: none !important; }
   }
 }
 
+/* =========================================
+   網站資料（加密 data.enc）
+========================================= */
+.vault-panel[hidden], .vault-admin[hidden] { display: none !important; }
+.vault-panel { margin-bottom: 18px; text-align: center; }
+.vault-panel > p { margin: 4px auto 14px; max-width: 640px; color: var(--muted); }
+.vault-form {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.vault-input {
+  width: min(320px, 100%);
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 16px; /* 避免 iPhone 輸入時自動放大 */
+  background: #fff;
+  color: var(--text);
+}
+.vault-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vault-remember { flex-basis: 100%; font-size: 14px; color: var(--muted); cursor: pointer; }
+.vault-remember input { vertical-align: -2px; }
+.vault-panel .error { margin: 10px 0 0; }
+.vault-admin {
+  width: min(760px, 100%);
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  background: #fbfcfc;
+  text-align: left;
+}
+.vault-admin summary { cursor: pointer; font-weight: 750; color: var(--accent); }
+.vault-admin p { margin: 10px 0; font-size: 14px; color: var(--muted); }
+.vault-admin code { font-size: 13px; }
+.vault-admin-fields { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.vault-admin-fields .vault-input { width: min(240px, 100%); }
+.vault-admin-status { min-height: 20px; color: var(--accent) !important; font-weight: 650; }
+.vault-admin-status.is-error { color: var(--danger) !important; }
+@media (max-width: 680px) {
+  .vault-input, .vault-admin-fields .vault-input, .vault-admin-fields .file-button, .vault-form .file-button { width: 100%; }
+}

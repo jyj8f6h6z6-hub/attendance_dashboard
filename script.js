@@ -35,6 +35,9 @@
   const LOCAL_SETTINGS_KEY = 'attendance-dashboard-settings-v1';
   const LOCAL_VIEW_MODE_KEY = 'attendance-dashboard-view-mode-v1';
   let restoringLocalData = false;
+
+  // 目前載入資料的原始列資料；管理者用來產生網站加密資料檔（data-vault.js）。
+  const sourceRows = { attendance: null, baptism: null, fromExcel: false };
   let settingsSaveTimer = null;
 
   // v1.2.0：只有分析範圍（資料、統計名單、分析篩選大區／小區）改變時，才重算牧養分析圖與羣組季度比較。
@@ -488,9 +491,23 @@
   }
 
 
+  /*
+   * 讀取點名報表：Excel → 列資料（rows）。
+   * 分析本身在 analyzeAttendanceRows，網站加密資料檔也走同一段分析，確保結果一致。
+   */
   function analyzeWorkbook(
     arrayBuffer,
     fileName
+  ) {
+    const rows = readAttendanceRows(arrayBuffer);
+    analyzeAttendanceRows(rows, fileName);
+    sourceRows.attendance = { name: fileName, rows };
+    sourceRows.fromExcel = true;
+  }
+
+
+  function readAttendanceRows(
+    arrayBuffer
   ) {
 
     const workbook =
@@ -540,7 +557,17 @@
       );
 
 
+    return rows;
+  }
+
+
+  function analyzeAttendanceRows(
+    rows,
+    fileName
+  ) {
+
     if (
+      !Array.isArray(rows) ||
       rows.length < 2
     ) {
       throw new Error(
@@ -735,6 +762,15 @@
     arrayBuffer,
     fileName
   ) {
+    const rows = readBaptismRows(arrayBuffer);
+    analyzeBaptismRows(rows, fileName);
+    sourceRows.baptism = { name: fileName, rows };
+  }
+
+
+  function readBaptismRows(
+    arrayBuffer
+  ) {
 
     const workbook =
       XLSX.read(
@@ -775,7 +811,17 @@
       );
 
 
+    return rows;
+  }
+
+
+  function analyzeBaptismRows(
+    rows,
+    fileName
+  ) {
+
     if (
+      !Array.isArray(rows) ||
       rows.length < 2
     ) {
       throw new Error(
@@ -4096,7 +4142,43 @@
   function scheduleSaveAnalysisSettings(){clearTimeout(settingsSaveTimer);settingsSaveTimer=setTimeout(saveAnalysisSettings,80);}
   function readAnalysisSettings(){try{return JSON.parse(localStorage.getItem(LOCAL_SETTINGS_KEY)||'null');}catch(_){return null;}}
   function applyAnalysisSettings(saved){if(!saved||!state.rows.length)return;if(els.totalAttendanceFilter)els.totalAttendanceFilter.value=saved.totalAttendance||'';if(els.absenceWeeksFilter)els.absenceWeeksFilter.value=saved.absenceWeeks||'';if(els.districtFilter)els.districtFilter.value=document.body.classList.contains('list-mode')?'':(saved.district||'');updateSmallDistrictOptions();state.selectedAnalysisSmallDistricts=new Set(document.body.classList.contains('list-mode')?[]:(saved.smallDistricts||[]));state.selectedGroups=new Set(saved.groups||[]);state.selectedStatuses=new Set(saved.statuses||[]);if(els.newBelieverFilter)els.newBelieverFilter.value=saved.newBeliever||'';if(els.searchInput)els.searchInput.value=saved.search||'';if(els.trendDistrictFilter)els.trendDistrictFilter.value=saved.trendDistrict||'';if(els.trendSmallDistrictFilter)els.trendSmallDistrictFilter.value=saved.trendSmallDistrict||'';state.quarterFromKey=saved.quarterFromKey||'';state.quarterToKey=saved.quarterToKey||'';state.selectedPeopleDistricts=new Set(saved.peopleDistricts||[]);state.selectedPeopleSmallDistricts=new Set(saved.peopleSmallDistricts||[]);renderAll();}
-  async function restoreLocalData(){if(!globalThis.indexedDB||!globalThis.XLSX)return;restoringLocalData=true;try{const attendance=await getLocalFile('attendance');const baptism=await getLocalFile('baptism');if(!attendance?.buffer)return;analyzeWorkbook(attendance.buffer,attendance.name||'本機點名資料');els.fileName.textContent=`${attendance.name||'本機點名資料'}｜已從本機載入`;if(baptism?.buffer)analyzeBaptismWorkbook(baptism.buffer,baptism.name||'本機受浸資料');applyAnalysisSettings(readAnalysisSettings());}catch(err){console.warn('本機資料載入失敗',err);els.error.textContent='本機保存資料無法載入，請重新匯入報表。';}finally{restoringLocalData=false;}}
+  async function restoreLocalData(){
+    if(!globalThis.indexedDB||!globalThis.XLSX)return;
+    const vault=globalThis.AttendanceVault;
+    let attendance=null;
+    try{attendance=await getLocalFile('attendance');}catch(err){console.warn('本機資料讀取失敗',err);}
+    // 網站資料（data.enc）與本機匯入的 Excel 都有時，使用較新的那一份。
+    let published=null;
+    if(vault){try{published=await vault.loadRemembered();}catch(err){console.warn('網站資料載入失敗',err);}}
+    if(published&&(!attendance?.buffer||published.createdAt>=(attendance.savedAt||0))){
+      try{loadPublishedPayload(published);return;}catch(err){console.warn('網站資料載入失敗',err);}
+    }
+    if(!attendance?.buffer){vault?.showUnlock();return;}
+    restoringLocalData=true;
+    try{const baptism=await getLocalFile('baptism');analyzeWorkbook(attendance.buffer,attendance.name||'本機點名資料');els.fileName.textContent=`${attendance.name||'本機點名資料'}｜已從本機載入`;if(baptism?.buffer)analyzeBaptismWorkbook(baptism.buffer,baptism.name||'本機受浸資料');applyAnalysisSettings(readAnalysisSettings());}catch(err){console.warn('本機資料載入失敗',err);els.error.textContent='本機保存資料無法載入，請重新匯入報表。';}finally{restoringLocalData=false;}
+    vault?.refreshAdmin();
+    vault?.showUnlock();
+  }
+
+  // 載入網站加密資料檔解開後的內容（不寫入本機 Excel 保存區）。
+  function loadPublishedPayload(payload){
+    restoringLocalData=true;
+    try{
+      analyzeAttendanceRows(payload.attendance.rows,payload.attendance.name||'網站資料');
+      sourceRows.attendance=payload.attendance;sourceRows.baptism=null;sourceRows.fromExcel=false;
+      const until=payload.dataUntil?`更新至 ${payload.dataUntil} 當週`:'';
+      els.fileName.textContent=`網站資料${until?'｜'+until:''}`;
+      if(payload.baptism?.rows){analyzeBaptismRows(payload.baptism.rows,payload.baptism.name||'網站受浸資料');sourceRows.baptism=payload.baptism;els.baptismFileName.textContent='網站資料｜已包含受浸報表';}
+      els.error.textContent='';
+      applyAnalysisSettings(readAnalysisSettings());
+    }finally{restoringLocalData=false;}
+    globalThis.AttendanceVault?.markLoaded(payload);
+  }
+
+  globalThis.AttendanceApp={
+    loadPublishedPayload,
+    getSourceRows:()=>sourceRows
+  };
 
   async function onAttendanceFile(file) {
 
@@ -4132,6 +4214,7 @@
       await putLocalFile('attendance',{name:file.name,buffer,savedAt:Date.now()});
       applyAnalysisSettings(readAnalysisSettings());
       saveAnalysisSettings();
+      globalThis.AttendanceVault?.refreshAdmin();
 
 
     } catch (err) {
@@ -4184,6 +4267,7 @@
 
       await putLocalFile('baptism',{name:file.name,buffer,savedAt:Date.now()});
       saveAnalysisSettings();
+      globalThis.AttendanceVault?.refreshAdmin();
 
 
     } catch (err) {
@@ -4201,6 +4285,8 @@
   function clearData() {
 
     clearLocalFiles().catch(err=>console.warn('清除本機資料失敗',err));
+    sourceRows.attendance=null;sourceRows.baptism=null;sourceRows.fromExcel=false;
+    globalThis.AttendanceVault?.forget();
     try{localStorage.removeItem(LOCAL_SETTINGS_KEY);localStorage.removeItem(LOCAL_VIEW_MODE_KEY);localStorage.removeItem(PEOPLE_COLUMNS_KEY);}catch(_){}
 
     state.fileName = '';

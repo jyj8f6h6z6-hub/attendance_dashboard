@@ -85,6 +85,24 @@
 
 
     <!-- =========================
+         網站資料（加密）：輸入密碼直接分析
+    ========================== -->
+
+    <section class="panel vault-panel" id="vaultPanel" hidden>
+      <h2>使用網站資料</h2>
+      <p>管理者已上傳加密的點名資料。輸入密碼即可直接分析，不需要匯入 Excel。</p>
+      <form id="vaultForm" class="vault-form" autocomplete="on">
+        <input type="text" name="username" value="attendance_dashboard" autocomplete="username" hidden />
+        <input id="vaultPassword" class="vault-input" type="password" autocomplete="current-password" placeholder="輸入密碼" aria-label="網站資料密碼" required />
+        <button id="vaultSubmit" class="file-button" type="submit">載入資料</button>
+        <label class="vault-remember"><input id="vaultRemember" type="checkbox" checked /> 記住這台裝置（之後開啟不用再輸入）</label>
+      </form>
+      <p class="error" id="vaultError" role="alert"></p>
+    </section>
+
+
+
+    <!-- =========================
          匯入點名報表 / 受浸報表
     ========================== -->
 
@@ -172,6 +190,18 @@
         </div>
 
       </div>
+
+
+      <details class="vault-admin" id="vaultAdmin" hidden>
+        <summary>管理者：產生網站資料檔</summary>
+        <p>用目前匯入的點名報表（及受浸報表）產生加密檔 <code>data.enc</code>。下載後放進網站資料夾、覆蓋舊檔，再從 VS Code 提交推送即可。密碼不會寫進任何檔案，請自行妥善保管。</p>
+        <div class="vault-admin-fields">
+          <input id="adminPassword" class="vault-input" type="password" autocomplete="new-password" placeholder="密碼（至少 10 個字）" aria-label="設定密碼" />
+          <input id="adminPassword2" class="vault-input" type="password" autocomplete="new-password" placeholder="再輸入一次密碼" aria-label="確認密碼" />
+          <button id="adminBuild" class="file-button" type="button">產生 data.enc</button>
+        </div>
+        <p class="vault-admin-status" id="adminStatus" role="status"></p>
+      </details>
 
 
       <p
@@ -1030,6 +1060,7 @@
   ></script>
 
   <script src="visitation-export.js"></script>
+  <script src="data-vault.js"></script>
   <script src="script.js"></script>
 
   <script src="age-analysis.js"></script>
