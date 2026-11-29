@@ -22,12 +22,31 @@
 
   const $ = id => document.getElementById(id);
 
-  // 使用者／管理者切換（頁尾入口），記在這台裝置。
-  // 管理者模式才顯示匯入報表與產生 data.enc；這只是讓同工的畫面單純，
-  // 真正能更新網站資料的，只有能推送 GitHub 的人。
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+
+  /* ---------- 使用者／管理者切換（頁尾入口） ----------
+   * 進入管理者需輸入管理者密碼（與同工的資料密碼分開）。
+   * 網站上的 admin.json 只存密碼經 PBKDF2 產生的雜湊值，不含密碼本身。
+   * 這是畫面鎖，讓同工不會誤入管理者畫面；真正能更新網站資料的，只有能推送 GitHub 的人。
+   */
   const ROLE_KEY = 'attendance-dashboard-role-v1';
-  let ADMIN_MODE = false;
-  try { ADMIN_MODE = localStorage.getItem(ROLE_KEY) === 'admin'; } catch (_) {}
+  const ADMIN_AUTH_KEY = 'attendance-dashboard-admin-auth-v1';
+  const ADMIN_FILE = 'admin.json';
+  const roleStore = {
+    get(k) { try { return localStorage.getItem(k) || sessionStorage.getItem(k); } catch (_) { return null; } },
+    set(k, v, remember) {
+      try {
+        (remember ? localStorage : sessionStorage).setItem(k, v);
+        (remember ? sessionStorage : localStorage).removeItem(k);
+      } catch (_) {}
+    },
+    del(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch (_) {} },
+    remembered(k) { try { return !!localStorage.getItem(k); } catch (_) { return false; } }
+  };
+  let ADMIN_MODE = roleStore.get(ROLE_KEY) === 'admin';
+  let adminLoginMode = 'login'; // login：輸入密碼；setup：第一次設定；change：更換密碼
+
   function applyRole() {
     document.body.classList.toggle('admin-mode', ADMIN_MODE);
     document.querySelectorAll('[data-role]').forEach(btn => {
@@ -35,18 +54,122 @@
       btn.classList.toggle('is-selected', on);
       btn.setAttribute('aria-pressed', String(on));
     });
+    const change = $('adminChangePassword');
+    if (change) change.hidden = !ADMIN_MODE;
   }
-  function setRole(role) {
-    ADMIN_MODE = role === 'admin';
-    try { localStorage.setItem(ROLE_KEY, ADMIN_MODE ? 'admin' : 'viewer'); } catch (_) {}
+  function enterRole(admin, remember = true) {
+    ADMIN_MODE = admin;
+    if (admin) roleStore.set(ROLE_KEY, 'admin', remember);
+    else { roleStore.del(ROLE_KEY); roleStore.del(ADMIN_AUTH_KEY); }
     applyRole();
+    hideAdminLogin();
     const loaded = !document.getElementById('dashboard')?.classList.contains('hidden');
     if (!loaded) { setUnlockMessage(''); showUnlock(); }
     refreshAdmin();
   }
   applyRole();
-  const enc = new TextEncoder();
-  const dec = new TextDecoder();
+
+  const toB64 = u8 => btoa(String.fromCharCode(...u8));
+  const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  async function fetchAdminFile() {
+    try {
+      const r = await fetch(ADMIN_FILE, { cache: 'no-store' });
+      if (!r.ok) return null;
+      const j = await r.json();
+      return j?.format === 1 && j.salt && j.hash && j.iterations ? j : null;
+    } catch (_) { return null; }
+  }
+  async function hashAdminPassword(password, salt, iterations) {
+    const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, base, 256);
+    return toB64(new Uint8Array(bits));
+  }
+
+  function setAdminNotice(text) {
+    const el = $('adminLoginNotice');
+    if (!el) return;
+    el.textContent = text || '';
+    el.hidden = !text;
+  }
+  function showAdminLogin(mode) {
+    const form = $('adminLogin');
+    if (!form) return;
+    adminLoginMode = mode;
+    const login = mode === 'login';
+    $('adminLoginTitle').textContent = login ? '請輸入管理者密碼'
+      : mode === 'setup' ? '第一次使用：請設定管理者密碼' : '更換管理者密碼';
+    $('adminLoginHint').textContent = login ? ''
+      : `密碼至少 ${MIN_PASSWORD} 個字，請和同工用的資料密碼不同。設定後會下載 admin.json，請放進網站資料夾並提交推送；推送後進入管理者就需要這組密碼。`;
+    $('adminLoginHint').hidden = login;
+    $('adminLoginPassword2').hidden = login;
+    $('adminLoginRememberWrap').hidden = mode === 'change';
+    $('adminLoginSubmit').textContent = login ? '進入管理者' : '設定並下載 admin.json';
+    $('adminLoginPassword').setAttribute('autocomplete', login ? 'current-password' : 'new-password');
+    $('adminLoginPassword').value = '';
+    $('adminLoginPassword2').value = '';
+    $('adminLoginError').textContent = '';
+    setAdminNotice('');
+    form.hidden = false;
+    form.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setTimeout(() => $('adminLoginPassword').focus(), 50);
+  }
+  function hideAdminLogin() {
+    const form = $('adminLogin');
+    if (form) form.hidden = true;
+    if ($('adminLoginPassword')) $('adminLoginPassword').value = '';
+    if ($('adminLoginPassword2')) $('adminLoginPassword2').value = '';
+  }
+  async function requestAdmin() {
+    if (ADMIN_MODE) return;
+    if (!globalThis.crypto?.subtle) return;
+    const file = await fetchAdminFile();
+    showAdminLogin(file ? 'login' : 'setup');
+  }
+  async function onAdminLoginSubmit(event) {
+    event.preventDefault();
+    const p1 = $('adminLoginPassword').value;
+    const p2 = $('adminLoginPassword2').value;
+    const button = $('adminLoginSubmit');
+    const error = $('adminLoginError');
+    error.textContent = '';
+    button.disabled = true;
+    try {
+      if (adminLoginMode === 'login') {
+        const file = await fetchAdminFile();
+        if (!file) { showAdminLogin('setup'); return; }
+        const hash = await hashAdminPassword(p1, fromB64(file.salt), file.iterations);
+        if (hash !== file.hash) throw new Error('管理者密碼不正確。');
+        const remember = $('adminLoginRemember').checked;
+        roleStore.set(ADMIN_AUTH_KEY, file.hash, remember);
+        enterRole(true, remember);
+        return;
+      }
+      if (p1.length < MIN_PASSWORD) throw new Error(`密碼至少 ${MIN_PASSWORD} 個字。`);
+      if (p1 !== p2) throw new Error('兩次輸入的密碼不一樣。');
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const hash = await hashAdminPassword(p1, salt, ITERATIONS);
+      const json = JSON.stringify({ format: 1, iterations: ITERATIONS, salt: toB64(salt), hash }, null, 2) + '\n';
+      download(enc.encode(json), ADMIN_FILE, 'application/json');
+      const changing = adminLoginMode === 'change';
+      const remember = changing ? roleStore.remembered(ROLE_KEY) : $('adminLoginRemember').checked;
+      roleStore.set(ADMIN_AUTH_KEY, hash, remember);
+      if (!changing) enterRole(true, remember);
+      hideAdminLogin();
+      setAdminNotice(changing
+        ? '已下載新的 admin.json。請放進網站資料夾、覆蓋舊檔並提交推送；推送完成前，進入管理者仍使用舊密碼。'
+        : '已下載 admin.json。請放進網站資料夾並提交推送；推送後，進入管理者就需要輸入這組密碼。');
+    } catch (err) {
+      error.textContent = err?.message || '無法完成，請再試一次。';
+    } finally {
+      button.disabled = false;
+    }
+  }
+  // 開啟時確認：網站上的 admin.json 換過密碼，或從未在這台裝置輸入過密碼，就退回使用者。
+  async function verifyAdminSession() {
+    if (!ADMIN_MODE) return;
+    const file = await fetchAdminFile();
+    if (file && roleStore.get(ADMIN_AUTH_KEY) !== file.hash) enterRole(false);
+  }
 
   let packagePromise = null;   // 網站上的 data.enc（Uint8Array 或 null）
   let sessionKey = null;       // 本次開啟使用的金鑰（未勾選記住時只放在記憶體）
@@ -271,11 +394,11 @@
     return '';
   }
 
-  function download(bytes) {
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
+  function download(bytes, name = DATA_URL, type = 'application/octet-stream') {
+    const url = URL.createObjectURL(new Blob([bytes], { type }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = DATA_URL;
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -346,7 +469,13 @@
   function bind() {
     $('vaultForm')?.addEventListener('submit', onUnlockSubmit);
     $('adminBuild')?.addEventListener('click', onAdminBuild);
-    document.querySelectorAll('[data-role]').forEach(btn => btn.addEventListener('click', () => setRole(btn.dataset.role)));
+    document.querySelectorAll('[data-role]').forEach(btn => btn.addEventListener('click', () => {
+      if (btn.dataset.role === 'admin') requestAdmin(); else enterRole(false);
+    }));
+    $('adminLogin')?.addEventListener('submit', onAdminLoginSubmit);
+    $('adminLoginCancel')?.addEventListener('click', hideAdminLogin);
+    $('adminChangePassword')?.addEventListener('click', () => showAdminLogin('change'));
+    verifyAdminSession();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
   else bind();

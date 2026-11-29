@@ -1057,6 +1057,25 @@
       <button type="button" class="role-btn" data-role="admin" aria-pressed="false">管理者</button>
     </div>
 
+    <button type="button" class="role-link" id="adminChangePassword" hidden>更換管理者密碼</button>
+
+    <form id="adminLogin" class="admin-login" hidden>
+      <p class="admin-login-title" id="adminLoginTitle">請輸入管理者密碼</p>
+      <p class="admin-login-hint" id="adminLoginHint" hidden></p>
+      <input type="text" name="username" value="attendance_dashboard_admin" autocomplete="username" hidden />
+      <div class="admin-login-fields">
+        <input id="adminLoginPassword" class="vault-input" type="password" autocomplete="current-password" placeholder="管理者密碼" aria-label="管理者密碼" required />
+        <input id="adminLoginPassword2" class="vault-input" type="password" autocomplete="new-password" placeholder="再輸入一次密碼" aria-label="確認管理者密碼" hidden />
+      </div>
+      <label class="vault-remember" id="adminLoginRememberWrap"><input id="adminLoginRemember" type="checkbox" checked /> 記住這台裝置</label>
+      <div class="admin-login-actions">
+        <button id="adminLoginSubmit" class="file-button" type="submit">進入管理者</button>
+        <button id="adminLoginCancel" class="people-more-button" type="button">取消</button>
+      </div>
+      <p class="error" id="adminLoginError" role="alert"></p>
+    </form>
+    <p class="admin-login-notice" id="adminLoginNotice" role="status" hidden></p>
+
   </footer>
 
 

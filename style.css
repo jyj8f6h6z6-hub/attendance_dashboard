@@ -1991,3 +1991,43 @@ body.admin-mode .viewer-only { display: none !important; }
   font-weight: 700;
   cursor: pointer;
 }
+
+/* 頁尾：管理者密碼 */
+.admin-login[hidden], .admin-login-notice[hidden], .role-link[hidden],
+.admin-login [hidden] { display: none !important; }
+.role-link {
+  display: block;
+  margin: 8px auto 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.admin-login {
+  width: min(420px, 100%);
+  margin: 12px auto 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  color: var(--text);
+}
+.admin-login-title { margin: 0 0 8px; font-weight: 800; font-size: 15px; }
+.admin-login-hint { margin: 0 0 10px; color: var(--muted); font-size: 13px; text-align: left; }
+.admin-login-fields { display: grid; gap: 8px; justify-items: center; }
+.admin-login-fields .vault-input { width: 100%; }
+.admin-login .vault-remember { display: block; margin: 10px 0; }
+.admin-login-actions { display: flex; justify-content: center; gap: 8px; }
+.admin-login .error { margin: 8px 0 0; }
+.admin-login-notice {
+  width: min(520px, 100%);
+  margin: 10px auto 0;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+}

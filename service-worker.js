@@ -1,7 +1,9 @@
 // Version is defined only in version.json. Cache refresh occurs when the user confirms an update.
 const CACHE = 'attendance-static';
 const STAGING = 'attendance-staging';
-const DATA_FILE = 'data.enc'; // 網站加密資料：先抓網路取得最新資料，離線時用上次的快取
+// 網站資料檔（加密資料、管理者密碼雜湊）：先抓網路取得最新版，離線時用上次的快取
+const DATA_FILES = ['data.enc','admin.json'];
+const isDataFile = u => DATA_FILES.some(name => u.endsWith('/'+name));
 const CORE = ['./','./index.html','./style.css','./age-analysis.css','./script.js','./visitation-export.js','./data-vault.js','./age-analysis.js','./offline-update.js','./site.webmanifest','./version.json','./xlsx.full.min.js','./icon-192.png','./icon-512.png','./icon-32.png','./apple-touch-icon.png','./favicon.ico','./header-wheat.jpg'];
 async function downloadAssets(){
   const stage = await caches.open(STAGING);
@@ -20,7 +22,7 @@ async function activateAssets(){
   const keep=new Set(fresh.map(req=>req.url));
   for(const req of fresh) await target.put(req, await stage.match(req));
   // Remove files no longer in CORE (e.g. old header-wheat.png) so they stop using storage.
-  for(const req of await target.keys()) if(!keep.has(req.url) && !req.url.endsWith('/'+DATA_FILE)) await target.delete(req);
+  for(const req of await target.keys()) if(!keep.has(req.url) && !isDataFile(req.url)) await target.delete(req);
   await caches.delete(STAGING);
 }
 self.addEventListener('install', event => {
@@ -55,7 +57,7 @@ self.addEventListener('fetch',event=>{
   if(req.method!=='GET')return;
   const url=new URL(req.url);
   if(url.origin!==self.location.origin)return;
-  if(url.pathname.endsWith('/'+DATA_FILE)){
+  if(isDataFile(url.pathname)){
     event.respondWith((async()=>{
       try{
         const response=await fetch(new Request(req,{cache:'no-store'}));
