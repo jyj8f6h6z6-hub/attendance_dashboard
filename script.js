@@ -3625,8 +3625,45 @@
         return direction==='desc'?bv-av:av-bv;
       });
     }
-    els.peopleBody.innerHTML=rows.map(p=>`<tr>${columns.map(c=>`<td class="col-${c[0]}">${c[2](p)}</td>`).join('')}</tr>`).join('');
+    // 一次畫出 3,000 多列會讓手機排版卡住數秒；先畫前 200 列，捲到底或按按鈕再補。
+    // 篩選、排序、人數與看望報表仍以全部名單計算。
+    peopleRowsView={rows,columns,shown:0};
+    els.peopleBody.innerHTML='';
+    const wrap=els.peopleBody.closest('.people-table-wrap');
+    if(wrap)wrap.scrollTop=0;
+    appendPeopleRows(PEOPLE_PAGE_SIZE);
   }
+  const PEOPLE_PAGE_SIZE=200;
+  let peopleRowsView={rows:[],columns:[],shown:0};
+  let peopleMoreObserver=null;
+  function appendPeopleRows(count){
+    const view=peopleRowsView;
+    const next=view.rows.slice(view.shown,view.shown+count);
+    view.shown+=next.length;
+    els.peopleBody.querySelector('.people-more-row')?.remove();
+    const remaining=view.rows.length-view.shown;
+    const more=remaining>0
+      ? `<tr class="people-more-row"><td colspan="${view.columns.length}"><div class="people-more-inner"><span>已顯示 ${view.shown} / ${view.rows.length} 人</span><button type="button" class="people-more-button" data-people-more>再顯示 ${Math.min(PEOPLE_PAGE_SIZE,remaining)} 人</button><button type="button" class="people-more-button" data-people-more-all>全部顯示</button></div></td></tr>`
+      : '';
+    els.peopleBody.insertAdjacentHTML('beforeend',next.map(p=>`<tr>${view.columns.map(c=>`<td class="col-${c[0]}">${c[2](p)}</td>`).join('')}</tr>`).join('')+more);
+    observePeopleMore();
+  }
+  function observePeopleMore(){
+    if(typeof globalThis.IntersectionObserver!=='function')return;
+    const row=els.peopleBody.querySelector('.people-more-row');
+    if(peopleMoreObserver)peopleMoreObserver.disconnect();
+    if(!row)return;
+    const wrap=els.peopleBody.closest('.people-table-wrap');
+    const scrolls=wrap&&getComputedStyle(wrap).maxHeight!=='none';
+    peopleMoreObserver=new IntersectionObserver(entries=>{
+      if(entries.some(e=>e.isIntersecting)){peopleMoreObserver.disconnect();requestAnimationFrame(()=>appendPeopleRows(PEOPLE_PAGE_SIZE));}
+    },{root:scrolls?wrap:null,rootMargin:'400px 0px'});
+    peopleMoreObserver.observe(row);
+  }
+  els.peopleBody.addEventListener('click',event=>{
+    if(event.target.closest('[data-people-more-all]'))appendPeopleRows(Infinity);
+    else if(event.target.closest('[data-people-more]'))appendPeopleRows(PEOPLE_PAGE_SIZE);
+  });
   document.querySelector('#peopleTable thead')?.addEventListener('click',event=>{
     const button=event.target.closest('[data-people-sort]');
     if(!button)return;
@@ -5113,8 +5150,9 @@
     button.addEventListener('click', () => setViewMode(button.dataset.viewMode));
   });
 
-  try { setViewMode(localStorage.getItem(LOCAL_VIEW_MODE_KEY) || 'full', false); }
-  catch (_) { setViewMode('full', false); }
+  // 預設為名單模式；使用者自己切換過的模式會被記住。
+  try { setViewMode(localStorage.getItem(LOCAL_VIEW_MODE_KEY) || 'list', false); }
+  catch (_) { setViewMode('list', false); }
 
   /* 六張既有牧養分析卡：預設收合，只顯示分析標題。 */
   document.querySelectorAll('.age-analysis-grid .age-panel').forEach((panel, index) => {

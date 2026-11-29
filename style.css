@@ -1961,3 +1961,33 @@ body.admin-mode .viewer-only { display: none !important; }
   cursor: pointer;
 }
 .role-btn.is-selected { background: var(--accent); color: #fff; }
+
+/* 人員明細：分段載入列 */
+.people-more-row td {
+  padding: 12px 10px !important;
+  text-align: left;
+  background: #fbfcfc;
+  color: var(--muted);
+  font-size: 13px;
+}
+.people-more-inner {
+  position: sticky; /* 手機表格可左右捲動時，按鈕固定在可見範圍 */
+  left: 10px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  max-width: calc(100vw - 80px);
+}
+.people-more-inner span { margin-right: 4px; }
+.people-more-button {
+  margin: 0;
+  padding: 7px 14px;
+  border: 1px solid #d7e0e5;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
