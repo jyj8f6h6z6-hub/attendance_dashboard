@@ -1933,3 +1933,31 @@ body.list-mode .full-mode-only { display: none !important; }
 @media (max-width: 680px) {
   .vault-input, .vault-admin-fields .vault-input, .vault-admin-fields .file-button, .vault-form .file-button { width: 100%; }
 }
+
+/* 一般網址只顯示密碼區塊；管理者網址（?admin）才顯示匯入報表與產生 data.enc */
+body:not(.admin-mode) #uploadPanel,
+body:not(.admin-mode) .admin-only { display: none !important; }
+body.admin-mode .viewer-only { display: none !important; }
+
+/* 頁尾：使用者／管理者切換 */
+.role-switch {
+  display: inline-flex;
+  gap: 2px;
+  margin-top: 6px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+}
+.role-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 14px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.role-btn.is-selected { background: var(--accent); color: #fff; }

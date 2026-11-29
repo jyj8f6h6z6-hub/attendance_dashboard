@@ -21,6 +21,30 @@
   const KEY_ID = 'site';
 
   const $ = id => document.getElementById(id);
+
+  // 使用者／管理者切換（頁尾入口），記在這台裝置。
+  // 管理者模式才顯示匯入報表與產生 data.enc；這只是讓同工的畫面單純，
+  // 真正能更新網站資料的，只有能推送 GitHub 的人。
+  const ROLE_KEY = 'attendance-dashboard-role-v1';
+  let ADMIN_MODE = false;
+  try { ADMIN_MODE = localStorage.getItem(ROLE_KEY) === 'admin'; } catch (_) {}
+  function applyRole() {
+    document.body.classList.toggle('admin-mode', ADMIN_MODE);
+    document.querySelectorAll('[data-role]').forEach(btn => {
+      const on = (btn.dataset.role === 'admin') === ADMIN_MODE;
+      btn.classList.toggle('is-selected', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+  }
+  function setRole(role) {
+    ADMIN_MODE = role === 'admin';
+    try { localStorage.setItem(ROLE_KEY, ADMIN_MODE ? 'admin' : 'viewer'); } catch (_) {}
+    applyRole();
+    const loaded = !document.getElementById('dashboard')?.classList.contains('hidden');
+    if (!loaded) { setUnlockMessage(''); showUnlock(); }
+    refreshAdmin();
+  }
+  applyRole();
   const enc = new TextEncoder();
   const dec = new TextDecoder();
 
@@ -167,7 +191,12 @@
     const panel = $('vaultPanel');
     if (!panel || !globalThis.crypto?.subtle) return;
     const bytes = await fetchPackage();
-    panel.hidden = !bytes;
+    if (ADMIN_MODE) { panel.hidden = !bytes; return; }
+    // 一般同工沒有匯入功能：即使暫時抓不到資料檔，也顯示密碼區塊與說明。
+    panel.hidden = false;
+    if (!bytes) setUnlockMessage(navigator.onLine === false
+      ? '目前離線，無法取得網站資料，請連上網路後重新整理。'
+      : '目前網站尚未提供資料，請聯絡管理者。');
   }
 
   function markLoaded() {
@@ -287,7 +316,7 @@
       const payload = {
         format: 1,
         createdAt: Date.now(),
-        dataUntil: lastDateHeader(src.attendance.rows),
+        dataUntil: globalThis.AttendanceApp.getDataUntil?.() || lastDateHeader(src.attendance.rows),
         attendance: { name: src.attendance.name || '點名報表', rows: src.attendance.rows },
         baptism: src.baptism?.rows ? { name: src.baptism.name || '受浸報表', rows: src.baptism.rows } : null
       };
@@ -300,7 +329,7 @@
       $('adminPassword2').value = '';
       const size = Math.max(1, Math.round(bytes.length / 1024));
       setAdminStatus(
-        `已下載 data.enc（${size} KB，資料到 ${payload.dataUntil ? payload.dataUntil + ' 當週' : '最新一週'}` +
+        `已下載 data.enc（${size} KB，資料到 ${payload.dataUntil || '最新一週'}` +
         `${payload.baptism ? '，含受浸報表' : '，未含受浸報表'}）。` +
         '請放到網站資料夾、覆蓋舊的 data.enc，再從 VS Code 提交推送。' +
         (changed ? '密碼已更換，請把新密碼告訴需要的同工。' : '')
@@ -317,6 +346,7 @@
   function bind() {
     $('vaultForm')?.addEventListener('submit', onUnlockSubmit);
     $('adminBuild')?.addEventListener('click', onAdminBuild);
+    document.querySelectorAll('[data-role]').forEach(btn => btn.addEventListener('click', () => setRole(btn.dataset.role)));
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
   else bind();

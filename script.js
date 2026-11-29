@@ -4166,7 +4166,8 @@
     try{
       analyzeAttendanceRows(payload.attendance.rows,payload.attendance.name||'網站資料');
       sourceRows.attendance=payload.attendance;sourceRows.baptism=null;sourceRows.fromExcel=false;
-      const until=payload.dataUntil?`更新至 ${payload.dataUntil} 當週`:'';
+      const lastDate=state.dateColumns[state.dateColumns.length-1]?.date;
+      const until=lastDate?`更新至 ${fmtDate(lastDate)}`:'';
       els.fileName.textContent=`網站資料${until?'｜'+until:''}`;
       if(payload.baptism?.rows){analyzeBaptismRows(payload.baptism.rows,payload.baptism.name||'網站受浸資料');sourceRows.baptism=payload.baptism;els.baptismFileName.textContent='網站資料｜已包含受浸報表';}
       els.error.textContent='';
@@ -4177,7 +4178,8 @@
 
   globalThis.AttendanceApp={
     loadPublishedPayload,
-    getSourceRows:()=>sourceRows
+    getSourceRows:()=>sourceRows,
+    getDataUntil:()=>{const d=state.dateColumns[state.dateColumns.length-1]?.date;return d?fmtDate(d):'';}
   };
 
   async function onAttendanceFile(file) {

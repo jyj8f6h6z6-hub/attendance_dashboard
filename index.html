@@ -58,7 +58,8 @@
       </h1>
 
       <p class="subtitle">
-        匯入點名報表與受浸報表後，資料會保存在目前瀏覽器；下次開啟可自動接續分析。
+        <span class="viewer-only">輸入密碼即可查看最新的人數統計與名單；可記住這台裝置，下次開啟自動載入。</span>
+        <span class="admin-only">匯入點名報表與受浸報表後，資料會保存在目前瀏覽器；下次開啟可自動接續分析。</span>
       </p>
 
       <button
@@ -90,7 +91,7 @@
 
     <section class="panel vault-panel" id="vaultPanel" hidden>
       <h2>使用網站資料</h2>
-      <p>管理者已上傳加密的點名資料。輸入密碼即可直接分析，不需要匯入 Excel。</p>
+      <p>請輸入管理者提供的密碼，即可查看最新的人數統計與名單。</p>
       <form id="vaultForm" class="vault-form" autocomplete="on">
         <input type="text" name="username" value="attendance_dashboard" autocomplete="username" hidden />
         <input id="vaultPassword" class="vault-input" type="password" autocomplete="current-password" placeholder="輸入密碼" aria-label="網站資料密碼" required />
@@ -1050,6 +1051,11 @@
       <span class="footer-version" aria-label="版本資訊">讀取版本中</span>
 
     </p>
+
+    <div class="role-switch" aria-label="身分">
+      <button type="button" class="role-btn is-selected" data-role="viewer" aria-pressed="true">使用者</button>
+      <button type="button" class="role-btn" data-role="admin" aria-pressed="false">管理者</button>
+    </div>
 
   </footer>
 
