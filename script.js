@@ -3138,6 +3138,42 @@
       els.populationExcludedCount.textContent =
         base.excludedCount;
     }
+
+    syncAbsenceSlider();
+  }
+
+
+  /*
+   * 統計名單設定：拖曳 Bar 決定「剔除 N 年沒聚會」。
+   * Bar 以半年為一格；實際條件仍存成週數（1 年＝52 週），0＝不剔除。
+   */
+  const absenceSlider = $('absenceYearsSlider');
+  const absenceValue = $('absenceYearsValue');
+  const weeksToYears = weeks => {
+    const w = Number(weeks);
+    if (!weeks || !Number.isFinite(w) || w <= 0) return 0;
+    const max = Number(absenceSlider?.max || 6);
+    return Math.min(max, Math.max(0.5, Math.round(w / 26) / 2));
+  };
+  const yearsToWeeks = years => (Number(years) > 0 ? String(Math.round(Number(years) * 52)) : '');
+  const formatYears = years => String(Number(years));
+  function syncAbsenceSlider() {
+    if (!absenceSlider) return;
+    const years = weeksToYears(els.absenceWeeksFilter.value);
+    absenceSlider.value = String(years);
+    if (absenceValue) absenceValue.textContent = formatYears(years);
+    absenceSlider.style.setProperty('--fill', `${(years / Number(absenceSlider.max)) * 100}%`);
+  }
+  if (absenceSlider) {
+    // 拖曳時只更新數字；放開後才重新計算，避免拖曳卡頓。
+    absenceSlider.addEventListener('input', () => {
+      if (absenceValue) absenceValue.textContent = formatYears(absenceSlider.value);
+      absenceSlider.style.setProperty('--fill', `${(Number(absenceSlider.value) / Number(absenceSlider.max)) * 100}%`);
+    });
+    absenceSlider.addEventListener('change', () => {
+      els.absenceWeeksFilter.value = yearsToWeeks(absenceSlider.value);
+      els.absenceWeeksFilter.dispatchEvent(new Event('change'));
+    });
   }
 
 
@@ -4258,7 +4294,7 @@
   function saveAnalysisSettings(){if(restoringLocalData||!state.rows.length)return;try{localStorage.setItem(LOCAL_SETTINGS_KEY,JSON.stringify(collectAnalysisSettings()));}catch(err){console.warn('無法保存分析選項',err);}}
   function scheduleSaveAnalysisSettings(){clearTimeout(settingsSaveTimer);settingsSaveTimer=setTimeout(saveAnalysisSettings,80);}
   function readAnalysisSettings(){try{return JSON.parse(localStorage.getItem(LOCAL_SETTINGS_KEY)||'null');}catch(_){return null;}}
-  function applyAnalysisSettings(saved){if(!saved||!state.rows.length)return;if(els.totalAttendanceFilter)els.totalAttendanceFilter.value=saved.totalAttendance||'';if(els.absenceWeeksFilter)els.absenceWeeksFilter.value=saved.absenceWeeks||'';if(els.districtFilter)els.districtFilter.value=document.body.classList.contains('list-mode')?'':(saved.district||'');updateSmallDistrictOptions();state.selectedAnalysisSmallDistricts=new Set(document.body.classList.contains('list-mode')?[]:(saved.smallDistricts||[]));state.selectedGroups=new Set(saved.groups||[]);state.selectedStatuses=new Set(saved.statuses||[]);if(els.newBelieverFilter)els.newBelieverFilter.value=saved.newBeliever||'';if(els.searchInput)els.searchInput.value=saved.search||'';if(els.trendDistrictFilter)els.trendDistrictFilter.value=saved.trendDistrict||'';if(els.trendSmallDistrictFilter)els.trendSmallDistrictFilter.value=saved.trendSmallDistrict||'';state.quarterFromKey=saved.quarterFromKey||'';state.quarterToKey=saved.quarterToKey||'';state.selectedPeopleDistricts=new Set(saved.peopleDistricts||[]);state.selectedPeopleSmallDistricts=new Set(saved.peopleSmallDistricts||[]);state.selectedPeopleRanks=new Set(saved.peopleRanks||[]);renderAll();}
+  function applyAnalysisSettings(saved){if(!saved||!state.rows.length)return;if(els.totalAttendanceFilter)els.totalAttendanceFilter.value='';if(els.absenceWeeksFilter)els.absenceWeeksFilter.value=yearsToWeeks(weeksToYears(saved.absenceWeeks));if(els.districtFilter)els.districtFilter.value=document.body.classList.contains('list-mode')?'':(saved.district||'');updateSmallDistrictOptions();state.selectedAnalysisSmallDistricts=new Set(document.body.classList.contains('list-mode')?[]:(saved.smallDistricts||[]));state.selectedGroups=new Set(saved.groups||[]);state.selectedStatuses=new Set(saved.statuses||[]);if(els.newBelieverFilter)els.newBelieverFilter.value=saved.newBeliever||'';if(els.searchInput)els.searchInput.value=saved.search||'';if(els.trendDistrictFilter)els.trendDistrictFilter.value=saved.trendDistrict||'';if(els.trendSmallDistrictFilter)els.trendSmallDistrictFilter.value=saved.trendSmallDistrict||'';state.quarterFromKey=saved.quarterFromKey||'';state.quarterToKey=saved.quarterToKey||'';state.selectedPeopleDistricts=new Set(saved.peopleDistricts||[]);state.selectedPeopleSmallDistricts=new Set(saved.peopleSmallDistricts||[]);state.selectedPeopleRanks=new Set(saved.peopleRanks||[]);renderAll();}
   async function restoreLocalData(){
     if(!globalThis.indexedDB||!globalThis.XLSX)return;
     const vault=globalThis.AttendanceVault;
