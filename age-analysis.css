@@ -308,3 +308,93 @@ button.age-label.is-selected {
     white-space: normal;
   }
 }
+/* =========================================
+   桌機版放大（v1.7.0）：放在最後，蓋過前面的人員明細設定。篩選按鈕填滿整列、字級加大；手機版不變
+========================================= */
+@media (min-width: 1024px) {
+  /* 篩選列：左側標籤固定寬度、按鈕平均分配整列寬度 */
+  #peoplePanel .people-button-group {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+  }
+  #peoplePanel .people-button-group.hidden { display: none; }
+  #peoplePanel .area-button-label {
+    font-size: 16px;
+    color: #44565f;
+  }
+  #peoplePanel .people-area-button-panel { gap: 14px; }
+  #peoplePanel .people-area-button-list,
+  #peoplePanel .ios-filter-buttons {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+    gap: 10px;
+    width: 100%;
+  }
+  /* 「排」名稱較長，每格放寬，避免名字斷行 */
+  #peoplePanel #peopleRankOptions {
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  }
+  #peoplePanel .ios-filter-btn {
+    min-width: 0;
+    width: 100%;
+    min-height: 58px;
+    padding: 10px 14px;
+    font-size: 18px;
+    gap: 10px;
+    white-space: nowrap;
+  }
+  #peoplePanel .ios-filter-btn small { font-size: 15px; }
+  #peoplePanel .ios-filter-dot { width: 12px; height: 12px; }
+
+  /* 搜尋姓名 */
+  #peoplePanel .people-search-input {
+    width: min(520px, 100%);
+    min-height: 54px;
+    font-size: 18px;
+    padding: 10px 16px;
+  }
+
+  /* 清除篩選、人數、匯出、欄位設定 */
+  #peoplePanel .chart-filter-clear {
+    min-height: 52px;
+    padding: 10px 26px;
+    font-size: 17px;
+  }
+  #peoplePanel .result-count {
+    margin: 4px 0 14px;
+    color: #44565f;
+    font-size: 17px;
+    font-weight: 700;
+  }
+  #peoplePanel .visitation-export-btn,
+  #peoplePanel .people-columns-toggle {
+    min-height: 52px;
+    padding: 11px 20px;
+    font-size: 17px;
+  }
+
+  /* 人員明細表格 */
+  #peopleTable { font-size: 16px; }
+  #peopleTable th { font-size: 15px; }
+  #peopleTable th, #peopleTable td { padding: 13px 14px; }
+  #peopleTable .people-sort-button span { font-size: 13px; }
+  .people-table-wrap { max-height: 640px; }
+  .people-more-row td { font-size: 15px; }
+  .people-more-button { font-size: 15px; padding: 9px 18px; }
+
+  /* 頁首模式切換 */
+  .view-mode-btn { padding: 10px 18px; font-size: 16px; }
+
+  /* 統計名單設定 */
+  .population-title { font-size: 22px; }
+  .population-slider label { font-size: 18px; }
+  .population-slider label strong { font-size: 26px; }
+  .population-slider-scale { font-size: 13px; }
+  .population-panel .population-result { font-size: 15px; }
+  .population-panel .population-result strong { font-size: 24px; }
+
+  /* 頁尾使用者／管理者 */
+  .role-btn { padding: 8px 20px; font-size: 15px; }
+}
