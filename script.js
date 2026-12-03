@@ -77,6 +77,8 @@
      */
     selectedPeopleDistricts: new Set(),
     selectedPeopleSmallDistricts: new Set(),
+    // 「排」篩選：選了小區後才出現；key＝小區 key＋'::'＋排名稱（空白＝未分排）。
+    selectedPeopleRanks: new Set(),
 
     /*
      * 圖表點擊連動
@@ -251,6 +253,12 @@
 
     peopleSmallDistrictOptions:
       $('peopleSmallDistrictOptions'),
+
+    peopleRankMultiSelect:
+      $('peopleRankMultiSelect'),
+
+    peopleRankOptions:
+      $('peopleRankOptions'),
 
     chartFilterIndicator:
       $('chartFilterIndicator'),
@@ -3514,6 +3522,60 @@
               )?.smallDistrict || ''
             )}`
           : `小區：已選 ${selectedSmallCount} 項`;
+
+    updatePeopleRankFilterUI(candidates);
+  }
+
+
+  /*
+   * 人員明細「排」篩選：點了某個小區後，才在小區下方列出該小區的各排。
+   * 改回全部小區或取消小區時，排的選擇一併清除。
+   */
+  function peopleRankKey(person) {
+    return `${peopleSmallDistrictKey(person)}::${String(person.rank || '').trim()}`;
+  }
+
+  function updatePeopleRankFilterUI(candidates) {
+    const row = els.peopleRankMultiSelect;
+    const options = els.peopleRankOptions;
+    if (!row || !options) return;
+    const smalls = state.selectedPeopleSmallDistricts;
+    const hide = () => {
+      state.selectedPeopleRanks = new Set();
+      row.classList.add('hidden');
+      options.innerHTML = '';
+    };
+    if (!smalls.size) return hide();
+
+    const rankMap = new Map();
+    candidates.forEach(person => {
+      if (!smalls.has(peopleSmallDistrictKey(person))) return;
+      if (state.selectedPeopleDistricts.size && !state.selectedPeopleDistricts.has(person.district)) return;
+      const key = peopleRankKey(person);
+      if (!rankMap.has(key)) {
+        rankMap.set(key, { key, rank: String(person.rank || '').trim(), smallDistrict: person.smallDistrict || '', count: 0 });
+      }
+      rankMap.get(key).count++;
+    });
+    // 整份資料都沒有排（只有未分排）時，不顯示這一列。
+    const list = [...rankMap.values()];
+    if (!list.some(item => item.rank)) return hide();
+
+    state.selectedPeopleRanks = new Set([...state.selectedPeopleRanks].filter(key => rankMap.has(key)));
+    const showSmall = smalls.size > 1;
+    list.sort((a, b) =>
+      a.smallDistrict.localeCompare(b.smallDistrict, 'zh-Hant', { numeric: true }) ||
+      (!a.rank - !b.rank) ||
+      a.rank.localeCompare(b.rank, 'zh-Hant', { numeric: true })
+    );
+    row.classList.remove('hidden');
+    options.innerHTML = [
+      `<button type="button" class="ios-filter-btn people-area-btn${!state.selectedPeopleRanks.size ? ' is-selected' : ''}" data-people-rank=""><span class="ios-filter-dot" aria-hidden="true"></span>全部排</button>`,
+      ...list.map(item => {
+        const label = (showSmall ? `${item.smallDistrict} ` : '') + (item.rank || '未分排');
+        return `<button type="button" class="ios-filter-btn people-area-btn${state.selectedPeopleRanks.has(item.key) ? ' is-selected' : ''}" data-people-rank="${escapeAttr(item.key)}" title="${escapeAttr(`${item.smallDistrict}｜${item.rank || '未分排'} ${item.count} 人`)}"><span class="ios-filter-dot" aria-hidden="true"></span><span>${escapeHtml(label)}</span><small>${item.count}</small></button>`;
+      })
+    ].join('');
   }
 
 
@@ -3536,9 +3598,16 @@
             peopleSmallDistrictKey(person)
           );
 
+        const matchesRank =
+          !state.selectedPeopleRanks.size ||
+          state.selectedPeopleRanks.has(
+            peopleRankKey(person)
+          );
+
         return (
           matchesDistrict &&
-          matchesSmallDistrict
+          matchesSmallDistrict &&
+          matchesRank
         );
       }
     );
@@ -3898,7 +3967,7 @@
       }
 
       if (peopleAreaActive) {
-        labels.push('大區／小區篩選');
+        labels.push(state.selectedPeopleRanks.size ? '大區／小區／排篩選' : '大區／小區篩選');
       }
 
       els.resultCount.textContent =
@@ -3959,7 +4028,7 @@
   function hasPeopleFilters() {
     return Boolean(
       state.chartType || state.chartGroup || state.chartDistrict ||
-      state.selectedPeopleDistricts.size || state.selectedPeopleSmallDistricts.size ||
+      state.selectedPeopleDistricts.size || state.selectedPeopleSmallDistricts.size || state.selectedPeopleRanks.size ||
       state.selectedGroups.size || state.selectedStatuses.size ||
       els.searchInput?.value.trim() || els.newBelieverFilter?.value
     );
@@ -3998,7 +4067,7 @@
     if (!state.chartType) return;
     const target = event.target;
     if (!(target instanceof Element)) return;
-    if (!target.closest('[data-people-district], [data-people-small-district], [data-people-group], [data-people-status]')) return;
+    if (!target.closest('[data-people-district], [data-people-small-district], [data-people-rank], [data-people-group], [data-people-status]')) return;
     state.chartType = '';
     state.chartGroup = '';
     state.chartDistrict = '';
@@ -4012,6 +4081,7 @@
     state.chartDistrict = '';
     state.selectedPeopleDistricts = new Set();
     state.selectedPeopleSmallDistricts = new Set();
+    state.selectedPeopleRanks = new Set();
     state.selectedGroups = new Set();
     state.selectedStatuses = new Set();
     if (els.searchInput) els.searchInput.value = '';
@@ -4184,11 +4254,11 @@
     return escapeHtml(v);
   }
 
-  function collectAnalysisSettings(){return{totalAttendance:els.totalAttendanceFilter?.value||'',absenceWeeks:els.absenceWeeksFilter?.value||'',district:els.districtFilter?.value||'',smallDistricts:[...state.selectedAnalysisSmallDistricts],groups:[...state.selectedGroups],statuses:[...state.selectedStatuses],newBeliever:els.newBelieverFilter?.value||'',search:els.searchInput?.value||'',trendDistrict:els.trendDistrictFilter?.value||'',trendSmallDistrict:els.trendSmallDistrictFilter?.value||'',quarterFromKey:state.quarterFromKey,quarterToKey:state.quarterToKey,peopleDistricts:[...state.selectedPeopleDistricts],peopleSmallDistricts:[...state.selectedPeopleSmallDistricts]};}
+  function collectAnalysisSettings(){return{totalAttendance:els.totalAttendanceFilter?.value||'',absenceWeeks:els.absenceWeeksFilter?.value||'',district:els.districtFilter?.value||'',smallDistricts:[...state.selectedAnalysisSmallDistricts],groups:[...state.selectedGroups],statuses:[...state.selectedStatuses],newBeliever:els.newBelieverFilter?.value||'',search:els.searchInput?.value||'',trendDistrict:els.trendDistrictFilter?.value||'',trendSmallDistrict:els.trendSmallDistrictFilter?.value||'',quarterFromKey:state.quarterFromKey,quarterToKey:state.quarterToKey,peopleDistricts:[...state.selectedPeopleDistricts],peopleSmallDistricts:[...state.selectedPeopleSmallDistricts],peopleRanks:[...state.selectedPeopleRanks]};}
   function saveAnalysisSettings(){if(restoringLocalData||!state.rows.length)return;try{localStorage.setItem(LOCAL_SETTINGS_KEY,JSON.stringify(collectAnalysisSettings()));}catch(err){console.warn('無法保存分析選項',err);}}
   function scheduleSaveAnalysisSettings(){clearTimeout(settingsSaveTimer);settingsSaveTimer=setTimeout(saveAnalysisSettings,80);}
   function readAnalysisSettings(){try{return JSON.parse(localStorage.getItem(LOCAL_SETTINGS_KEY)||'null');}catch(_){return null;}}
-  function applyAnalysisSettings(saved){if(!saved||!state.rows.length)return;if(els.totalAttendanceFilter)els.totalAttendanceFilter.value=saved.totalAttendance||'';if(els.absenceWeeksFilter)els.absenceWeeksFilter.value=saved.absenceWeeks||'';if(els.districtFilter)els.districtFilter.value=document.body.classList.contains('list-mode')?'':(saved.district||'');updateSmallDistrictOptions();state.selectedAnalysisSmallDistricts=new Set(document.body.classList.contains('list-mode')?[]:(saved.smallDistricts||[]));state.selectedGroups=new Set(saved.groups||[]);state.selectedStatuses=new Set(saved.statuses||[]);if(els.newBelieverFilter)els.newBelieverFilter.value=saved.newBeliever||'';if(els.searchInput)els.searchInput.value=saved.search||'';if(els.trendDistrictFilter)els.trendDistrictFilter.value=saved.trendDistrict||'';if(els.trendSmallDistrictFilter)els.trendSmallDistrictFilter.value=saved.trendSmallDistrict||'';state.quarterFromKey=saved.quarterFromKey||'';state.quarterToKey=saved.quarterToKey||'';state.selectedPeopleDistricts=new Set(saved.peopleDistricts||[]);state.selectedPeopleSmallDistricts=new Set(saved.peopleSmallDistricts||[]);renderAll();}
+  function applyAnalysisSettings(saved){if(!saved||!state.rows.length)return;if(els.totalAttendanceFilter)els.totalAttendanceFilter.value=saved.totalAttendance||'';if(els.absenceWeeksFilter)els.absenceWeeksFilter.value=saved.absenceWeeks||'';if(els.districtFilter)els.districtFilter.value=document.body.classList.contains('list-mode')?'':(saved.district||'');updateSmallDistrictOptions();state.selectedAnalysisSmallDistricts=new Set(document.body.classList.contains('list-mode')?[]:(saved.smallDistricts||[]));state.selectedGroups=new Set(saved.groups||[]);state.selectedStatuses=new Set(saved.statuses||[]);if(els.newBelieverFilter)els.newBelieverFilter.value=saved.newBeliever||'';if(els.searchInput)els.searchInput.value=saved.search||'';if(els.trendDistrictFilter)els.trendDistrictFilter.value=saved.trendDistrict||'';if(els.trendSmallDistrictFilter)els.trendSmallDistrictFilter.value=saved.trendSmallDistrict||'';state.quarterFromKey=saved.quarterFromKey||'';state.quarterToKey=saved.quarterToKey||'';state.selectedPeopleDistricts=new Set(saved.peopleDistricts||[]);state.selectedPeopleSmallDistricts=new Set(saved.peopleSmallDistricts||[]);state.selectedPeopleRanks=new Set(saved.peopleRanks||[]);renderAll();}
   async function restoreLocalData(){
     if(!globalThis.indexedDB||!globalThis.XLSX)return;
     const vault=globalThis.AttendanceVault;
@@ -5038,6 +5108,19 @@
         renderPeople();
       }
     );
+  }
+
+
+  if (els.peopleRankOptions) {
+    els.peopleRankOptions.addEventListener('click', e => {
+      const button = e.target.closest('[data-people-rank]');
+      if (!button) return;
+      const key = button.dataset.peopleRank || '';
+      if (!key) state.selectedPeopleRanks = new Set();
+      else if (state.selectedPeopleRanks.has(key)) state.selectedPeopleRanks.delete(key);
+      else state.selectedPeopleRanks.add(key);
+      renderPeople();
+    });
   }
 
 
