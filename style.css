@@ -2031,3 +2031,12 @@ body.admin-mode .viewer-only { display: none !important; }
   font-size: 13px;
   font-weight: 700;
 }
+
+/* 欄位設定：欄位說明小字 */
+.people-column-note {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}

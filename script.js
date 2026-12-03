@@ -3562,6 +3562,13 @@
     ['totalAttendance','全部出席',p=>p.totalAttendance]
   ];
   const defaultPeopleColumnIds = PEOPLE_COLUMNS.map(c=>c[0]);
+  // 預設不顯示的欄位（可在「欄位設定」打開）；已自訂過欄位的人維持自己的設定。
+  const DEFAULT_HIDDEN_COLUMNS = new Set(['baptismDate','newBeliever','recentRate']);
+  const defaultVisibleColumnIds = defaultPeopleColumnIds.filter(id=>!DEFAULT_HIDDEN_COLUMNS.has(id));
+  // 「排」只在人員明細選了特定小區後才顯示（欄位設定仍可整個關閉）。
+  function isRankColumnActive(){
+    return state.selectedPeopleSmallDistricts.size>0 || state.selectedAnalysisSmallDistricts.size>0;
+  }
   function readPeopleColumns(){
     try {
       const saved=JSON.parse(localStorage.getItem(PEOPLE_COLUMNS_KEY)||'null');
@@ -3574,8 +3581,8 @@
       const visible=saved.visible.filter(id=>defaultPeopleColumnIds.includes(id));
       // 新增欄位在舊版已儲存的欄位偏好中也預設顯示，其他偏好不變。
       if (!saved.order.includes('rank') && !visible.includes('rank')) visible.splice(Math.min(2,visible.length),0,'rank');
-      return {order,visible:visible.length ? visible : [...defaultPeopleColumnIds]};
-    } catch(_){return {order:[...defaultPeopleColumnIds],visible:[...defaultPeopleColumnIds]};}
+      return {order,visible:visible.length ? visible : [...defaultVisibleColumnIds]};
+    } catch(_){return {order:[...defaultPeopleColumnIds],visible:[...defaultVisibleColumnIds]};}
   }
   let peopleColumns=readPeopleColumns();
   function savePeopleColumns(){try{localStorage.setItem(PEOPLE_COLUMNS_KEY,JSON.stringify(peopleColumns));}catch(_){}}
@@ -3583,7 +3590,7 @@
     const target=$('peopleColumnsOptions'); if(!target)return;
     target.innerHTML=peopleColumns.order.map(id=>{
       const col=PEOPLE_COLUMNS.find(c=>c[0]===id);
-      return `<div class="people-column-item" data-column="${id}"><button type="button" class="people-column-handle" data-column-handle="${id}" aria-label="拖曳調整${col[1]}順序" title="按住拖曳以調整順序">☰</button><span class="people-column-name">${col[1]}</span><label class="people-column-visibility"><input type="checkbox" data-column-visible="${id}" ${peopleColumns.visible.includes(id)?'checked':''}> 顯示</label></div>`;
+      return `<div class="people-column-item" data-column="${id}"><button type="button" class="people-column-handle" data-column-handle="${id}" aria-label="拖曳調整${col[1]}順序" title="按住拖曳以調整順序">☰</button><span class="people-column-name">${col[1]}${id==='rank'?'<small class="people-column-note">選擇小區後顯示</small>':''}</span><label class="people-column-visibility"><input type="checkbox" data-column-visible="${id}" ${peopleColumns.visible.includes(id)?'checked':''}> 顯示</label></div>`;
     }).join('');
   }
   // v1.1.7：排序僅影響人員明細，並依欄位 ID 而非畫面位置判斷。
@@ -3602,7 +3609,10 @@
   // 讓「手機固定姓名欄」「數字靠右」依欄位判斷，而非依第幾欄。
   // 因此新增欄位或拖曳調整順序後，仍會套用在正確的欄位上。
   function renderPeopleTable(visible){
-    const columns=peopleColumns.order.filter(id=>peopleColumns.visible.includes(id)).map(id=>PEOPLE_COLUMNS.find(c=>c[0]===id));
+    const rankActive=isRankColumnActive();
+    // 「排」欄隱藏時，一併取消依「排」排序，避免名單順序看起來沒有道理。
+    if(!rankActive && peopleSort.id==='rank') peopleSort={id:null,direction:'desc'};
+    const columns=peopleColumns.order.filter(id=>peopleColumns.visible.includes(id) && (id!=='rank' || rankActive)).map(id=>PEOPLE_COLUMNS.find(c=>c[0]===id));
     const head=document.querySelector('#peopleTable thead tr');
     if(head)head.innerHTML=columns.map(c=>{
       const [id,label]=c;
@@ -3678,7 +3688,7 @@
     const setOpen=open=>{panel.classList.toggle('hidden',!open);toggle.setAttribute('aria-expanded',String(open));if(open)renderPeopleColumnOptions();};
     toggle.addEventListener('click',()=>setOpen(panel.classList.contains('hidden')));
     $('peopleColumnsClose').addEventListener('click',()=>setOpen(false));
-    $('peopleColumnsReset').addEventListener('click',()=>{peopleColumns={order:[...defaultPeopleColumnIds],visible:[...defaultPeopleColumnIds]};savePeopleColumns();renderPeopleColumnOptions();renderPeople();});
+    $('peopleColumnsReset').addEventListener('click',()=>{peopleColumns={order:[...defaultPeopleColumnIds],visible:[...defaultVisibleColumnIds]};savePeopleColumns();renderPeopleColumnOptions();renderPeople();});
     options.addEventListener('change',e=>{
       const id=e.target.dataset.columnVisible;if(!id)return;
       if(!e.target.checked && peopleColumns.visible.length===1){e.target.checked=true;return;}
