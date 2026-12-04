@@ -6,7 +6,7 @@ const notice=document.getElementById('update-notice');
 const title=document.getElementById('update-notice-title');
 const now=document.getElementById('update-now');
 const later=document.getElementById('update-later');
-const footer=document.querySelector('.footer-version');
+const footer=document.querySelector('.app-version');
 const message=(worker,type)=>new Promise((resolve,reject)=>{
   if(!worker){reject(Error('No service worker'));return;}
   const channel=new MessageChannel();

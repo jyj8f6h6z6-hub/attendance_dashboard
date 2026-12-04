@@ -103,13 +103,6 @@
     dashboard: $('dashboard'),
     clearBtn: $('clearBtn'),
 
-    infoFile: $('infoFile'),
-    infoPeriod: $('infoPeriod'),
-    infoWeeks: $('infoWeeks'),
-    infoPeople: $('infoPeople'),
-
-    ruleText: $('ruleText'),
-
     summaryCards: $('summaryCards'),
 
     trendDistrictFilter:
@@ -1285,9 +1278,7 @@
 
   function renderAll() {
 
-    renderInfo();
 
-    renderRuleText();
 
     renderPopulationScope();
 
@@ -1317,87 +1308,6 @@
 
     els.clearBtn.disabled =
       false;
-  }
-
-
-  function renderInfo() {
-
-    const allDates =
-      state.dateColumns;
-
-    const recent =
-      state.recentCols;
-
-
-    const latestDate =
-      allDates[
-        allDates.length - 1
-      ].date;
-
-
-    els.infoFile.textContent =
-      state.fileName;
-
-
-    els.infoPeriod.textContent =
-      `${fmtDate(
-        allDates[0].date
-      )} – ${fmtDate(
-        latestDate
-      )}`;
-
-
-    els.infoWeeks.textContent =
-      `${allDates.length} 週｜目前分析：截至 ${fmtDate(
-        latestDate
-      )} 最近 ${recent.length} 週`;
-
-
-    const population =
-      getPopulationBase();
-
-    els.infoPeople.textContent =
-      population.exclusionActive
-        ? `${population.people.length} 人（原 ${population.originalCount} 人）`
-        : `${population.people.length} 人`;
-  }
-
-
-  function renderRuleText() {
-
-    const actual =
-      state.recentCols.length;
-
-
-    const latestDate =
-      state.dateColumns.length
-        ? state.dateColumns[
-            state.dateColumns.length - 1
-          ].date
-        : null;
-
-
-    const earliestRecent =
-      actual
-        ? state.recentCols[0].date
-        : null;
-
-
-    const periodText =
-      actual <
-      state.windowWeeks
-        ? `檔案目前只有 ${actual} 個有效週次`
-        : `${fmtDate(
-            earliestRecent
-          )} – ${fmtDate(
-            latestDate
-          )}`;
-
-
-    els.ruleText.textContent =
-      `以匯入資料中最新主日 ${fmtDate(
-        latestDate
-      )} 為「目前」，累計最近 ${state.windowWeeks} 週（${periodText}）。初信＝受浸日期在目前截止日前 104 週內。`;
   }
 
 
@@ -4734,16 +4644,6 @@
   });
 
   document.addEventListener('click', e => {
-    const infoButton = e.target.closest('[data-info-target]');
-    if (infoButton) {
-      const target = document.getElementById(infoButton.dataset.infoTarget || '');
-      if (target) {
-        const opening = target.classList.contains('hidden');
-        target.classList.toggle('hidden', !opening);
-        infoButton.setAttribute('aria-expanded', opening ? 'true' : 'false');
-      }
-      return;
-    }
 
 
   });

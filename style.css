@@ -99,51 +99,6 @@ main {
 .dashboard { margin-top: 18px; }
 .dashboard > * + * { margin-top: 18px; }
 
-.info-strip {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1px;
-  padding: 0;
-  overflow: hidden;
-}
-
-.info-strip div { padding: 18px 20px; background: #fff; }
-.info-strip div + div { border-left: 1px solid var(--line); }
-.info-strip span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
-.info-strip strong { font-size: 15px; }
-
-/* 分析規則：左側文字，右側判定說明
-   v1.1.21：移除為已刪除「週數切換」保留的中間 150px 空欄。 */
-.rules-panel {
-  display: grid;
-  grid-template-columns: minmax(320px, 1fr) minmax(430px, 1.6fr);
-  gap: 28px;
-  align-items: center;
-}
-
-.rules-copy p { margin: 0; color: var(--muted); }
-.rules-copy h2 { margin-bottom: 10px; }
-
-.rule-legend {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(220px, 1fr));
-  gap: 13px 22px;
-  font-size: 14px;
-  line-height: 1.55;
-  color: #45525a;
-}
-
-.rule-legend span {
-  display: flex;
-  align-items: flex-start;
-}
-
-.rule-legend strong {
-  font-size: 15px;
-  color: var(--text);
-  margin-right: 2px;
-}
-
 .dot {
   width: 10px;
   height: 10px;
@@ -363,31 +318,15 @@ select:focus-visible {
   border-color: var(--accent);
 }
 
-@media (max-width: 1180px) {
-  .rules-panel {
-    grid-template-columns: 1fr;
-  }
-}
-
 @media (max-width: 1050px) {
   .cards { grid-template-columns: repeat(2, 1fr); }
   .grid.two-col { grid-template-columns: 1fr; }
-}
-
-@media (max-width: 760px) {
-  .rule-legend { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 680px) {
 
   main { width: min(100% - 22px, 1480px); }
   .panel { padding: 16px; border-radius: 12px; }
-
-  .info-strip { grid-template-columns: 1fr 1fr; }
-  .info-strip div { border-bottom: 1px solid var(--line); }
-  .info-strip div + div { border-left: 0; }
-  .info-strip div:nth-child(odd) { border-right: 1px solid var(--line); }
-  .info-strip div:nth-last-child(-n+2) { border-bottom: 0; }
 
   .cards { grid-template-columns: 1fr 1fr; }
   .field { min-width: 0; }
@@ -578,13 +517,6 @@ select:focus-visible {
   gap: 22px;
 }
 
-.trend-description {
-  margin: 6px 0 0;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.6;
-}
-
 .trend-summary {
   display: flex;
   flex-wrap: wrap;
@@ -720,14 +652,6 @@ select:focus-visible {
 .group-trend-head h3 {
   margin: 4px 0 8px;
   font-size: 20px;
-}
-
-.group-trend-description {
-  margin: 5px 0 0;
-  max-width: 850px;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.65;
 }
 
 .group-trend-meta {
@@ -1304,27 +1228,27 @@ select:focus-visible {
   transform: translateY(-1px);
 }
 
-/* 頁尾版本標籤 */
-.footer-copy {
-  margin: 0;
-  line-height: 1.8;
+/* 版本標籤：放在標題「召會生活人數成長統計」右邊 */
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
 }
-
-.footer-version {
+.title-row h1 { margin-bottom: 4px; }
+.app-version {
   display: inline-flex;
   align-items: center;
-  margin-left: 10px;
-  padding: 3px 8px;
-  border: 1px solid #d6dee2;
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, .7);
   border-radius: 999px;
-  background: #eef3f5;
-  color: #55707a;
-  font-size: 10px;
+  background: rgba(255, 255, 255, .72);
+  color: #3f5962;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: .04em;
   line-height: 1.2;
   white-space: nowrap;
-  vertical-align: middle;
 }
 
 /* 平板：禾捆在右側，文字不壓到主禾捆 */
@@ -1406,9 +1330,6 @@ select:focus-visible {
     padding-right: 16px;
   }
 
-  .footer-version {
-    margin: 7px 0 0;
-  }
 }
 
 @media (max-width: 420px) {
@@ -1433,12 +1354,6 @@ select:focus-visible {
 }
 
 /* v1.0.3 */
-.rules-title-row { display:flex; align-items:center; gap:8px; }
-.rules-title-row h2 { margin:0; }
-.rules-subtitle { margin:10px 0 6px; font-size:16px; color:var(--text); }
-.info-toggle { appearance:none; border:0; background:transparent; color:var(--accent); font-size:18px; line-height:1; cursor:pointer; padding:4px; border-radius:999px; }
-.info-toggle:hover { background:#eef3f5; }
-.collapsible-info { margin-top:6px !important; }
 .group-trend-head-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
 .group-trend-mode { display:inline-flex; padding:3px; border:1px solid var(--line); border-radius:12px; background:#f3f6f7; }
 .group-trend-mode-btn { appearance:none; border:0; background:transparent; padding:7px 11px; border-radius:9px; color:var(--muted); font:inherit; font-size:12px; font-weight:800; cursor:pointer; }
@@ -1628,17 +1543,6 @@ body.list-mode .full-mode-only { display: none !important; }
 .gq-flow strong {
   color: var(--text);
   font-size: 14px;
-}
-
-.gq-notes {
-  margin-top: 14px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.7;
-}
-
-.gq-notes p {
-  margin: 0;
 }
 
 /* =========================================

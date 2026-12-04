@@ -53,9 +53,10 @@
 
     <div>
 
-      <h1>
-        召會生活人數成長統計
-      </h1>
+      <div class="title-row">
+        <h1>召會生活人數成長統計</h1>
+        <span class="app-version" aria-label="版本資訊">讀取版本中</span>
+      </div>
 
       <p class="subtitle">
         <span class="viewer-only">輸入密碼即可查看最新的人數統計與名單；可記住這台裝置，下次開啟自動載入。</span>
@@ -81,7 +82,6 @@
   </header>
 
 
-
   <main>
 
 
@@ -100,7 +100,6 @@
       </form>
       <p class="error" id="vaultError" role="alert"></p>
     </section>
-
 
 
     <!-- =========================
@@ -214,7 +213,6 @@
     </section>
 
 
-
     <!-- =========================
          Dashboard
     ========================== -->
@@ -223,97 +221,6 @@
       id="dashboard"
       class="dashboard hidden"
     >
-
-
-      <!-- =========================
-           基本資料
-      ========================== -->
-
-      <section class="panel info-strip">
-
-        <div>
-          <span>檔案</span>
-          <strong id="infoFile">—</strong>
-        </div>
-
-        <div>
-          <span>資料期間</span>
-          <strong id="infoPeriod">—</strong>
-        </div>
-
-        <div>
-          <span>週次</span>
-          <strong id="infoWeeks">—</strong>
-        </div>
-
-        <div>
-          <span>人數</span>
-          <strong id="infoPeople">—</strong>
-        </div>
-
-      </section>
-
-
-
-      <!-- =========================
-           分析規則
-      ========================== -->
-
-      <section class="panel rules-panel full-mode-only">
-
-        <div class="rules-copy">
-
-          <div class="rules-title-row">
-            <h2>分析規則</h2>
-            <button type="button" class="info-toggle" data-info-target="ruleText" aria-expanded="false" aria-label="查看分析規則說明">ⓘ</button>
-          </div>
-
-          <h3 class="rules-subtitle">資料範圍</h3>
-
-          <p id="ruleText" class="collapsible-info hidden">
-            以匯入資料中最新的主日為基準，固定觀察最近 12 週。
-          </p>
-
-        </div>
-
-
-
-        <div class="rule-legend">
-
-          <span>
-            <i class="dot weekly"></i>
-            <strong>週週聚會</strong>
-            ：近 12 週每週都有聚會
-          </span>
-
-          <span>
-            <i class="dot regular"></i>
-            <strong>常聚會</strong>
-            ：平均至少每 3 週一次
-          </span>
-
-          <span>
-            <i class="dot occasional"></i>
-            <strong>偶聚會</strong>
-            ：平均至少每 4 週一次
-          </span>
-
-          <span>
-            <i class="dot sporadic"></i>
-            <strong>零星聚會</strong>
-            ：最近 8 週內仍有出現
-          </span>
-
-          <span>
-            <i class="dot inactive"></i>
-            <strong>近期未聚會</strong>
-            ：超過 8 週未聚會
-          </span>
-
-        </div>
-
-      </section>
-
 
 
       <!-- =========================
@@ -349,7 +256,6 @@
       ></section>
 
 
-
       <!-- =========================
            每週聚會人數 / 羣組成長趨勢
       ========================== -->
@@ -361,9 +267,6 @@
           <div>
             <p class="eyebrow">WEEKLY ATTENDANCE</p>
             <h2>每週聚會人數</h2>
-            <p class="trend-description">
-              以「統計名單」為基準，將每週實際聚會人數彙整為每月平均，使用平滑曲線查看全會所、各大區或各小區的長期方向。
-            </p>
           </div>
 
           <div class="trend-area-button-panel" aria-label="每週聚會人數區域篩選">
@@ -439,9 +342,6 @@
             <div>
               <p class="eyebrow">GROUP BY QUARTER</p>
               <h3>羣組季度比較</h3>
-              <p class="group-trend-description">
-                比較各羣組「平均每週聚會人數」：與上季比看短期變化；與去年同季比可排除暑假、開學等季節影響，較能看出整體方向。國小以下不納入，國中＋高中＋中學合併為「青少年」。
-              </p>
             </div>
 
             <div class="group-trend-head-actions">
@@ -456,11 +356,6 @@
 
           <div id="groupQuarterTables" class="gq-tables"></div>
 
-          <div class="gq-notes">
-            <p>※ 大學、青少年依目前名冊判定羣組；9 月升學交界前後的比較僅供參考。</p>
-            <p>灰色數字：平均少於 10 人，一兩人的差異就會造成明顯變化，因此不標示升降。</p>
-            <p>人員流動：新出現＝本季第一次有出席紀錄；恢復聚會＝連續超過 8 週未聚會後，本季再次出席；轉為近期未聚會＝本季內開始超過 8 週未聚會。</p>
-          </div>
 
         </div>
 
@@ -506,7 +401,6 @@
           ></div>
 
         </article>
-
 
 
         <article class="panel">
@@ -561,7 +455,6 @@
       </section>
 
 
-
       <!-- =========================
            分析篩選
       ========================== -->
@@ -587,7 +480,6 @@
           <details id="statusMultiSelect"><summary id="statusFilterSummary">全部</summary><div id="statusFilterOptions"></div></details>
           <button id="clearStatusFilter" type="button"></button><button id="closeStatusFilter" type="button"></button>
         </div>
-
 
 
         <div class="analysis-button-filters">
@@ -644,7 +536,6 @@
           </div>
 
 
-
           <div
             id="ageDistribution"
             class="age-bars"
@@ -658,7 +549,6 @@
 
 
         </article>
-
 
 
         <!-- 右 -->
@@ -691,7 +581,6 @@
           </div>
 
 
-
           <div
             id="studentAgeDistribution"
             class="age-bars"
@@ -708,7 +597,6 @@
 
 
       </section>
-
 
 
       <!-- =========================
@@ -801,7 +689,6 @@
       </section>
 
 
-
       <!-- =========================
            待關心聖徒分析
       ========================== -->
@@ -857,7 +744,6 @@
             </h2>
 
           </div>
-
 
 
           <!-- 人員明細：大區 / 小區直接按鈕複選 -->
@@ -986,18 +872,7 @@
   </main>
 
 
-
   <footer>
-
-    <p class="footer-copy">
-
-      資料會保存在目前瀏覽器本機。
-
-      下次開啟可自動接續分析；按「清除本機資料」可移除本機保存內容。
-
-      <span class="footer-version" aria-label="版本資訊">讀取版本中</span>
-
-    </p>
 
     <div class="role-switch" aria-label="身分">
       <button type="button" class="role-btn is-selected" data-role="viewer" aria-pressed="true">使用者</button>
@@ -1024,7 +899,6 @@
     <p class="admin-login-notice" id="adminLoginNotice" role="status" hidden></p>
 
   </footer>
-
 
 
   <script
