@@ -3251,6 +3251,36 @@
     return compareText(a,b);
   }
   let peopleSort = {id:null, direction:'desc'};
+
+  /*
+   * v1.10.0：多層次排序（像 Excel 的「排序」）。只開放三個欄位，每欄最多一層。
+   * 點表格標題＝單一排序，會清除這裡的設定。設定記在這台裝置。
+   */
+  const PEOPLE_MULTI_SORT_KEY='attendance-dashboard-people-multisort-v1';
+  const MULTI_SORT_FIELDS=[
+    ['lastAttendanceDate','最近一次聚會日期','由新到舊','由舊到新'],
+    ['recentAttendance','近期出席','由多到少','由少到多'],
+    ['totalAttendance','全部出席','由多到少','由少到多']
+  ];
+  const MULTI_SORT_IDS=MULTI_SORT_FIELDS.map(f=>f[0]);
+  let peopleMultiSortConfigured=false; // 是否曾經設定過（沒設定過時，第一次打開會預設一層）
+  function readPeopleMultiSort(){
+    try{
+      const raw=localStorage.getItem(PEOPLE_MULTI_SORT_KEY);
+      if(raw===null)return [];
+      peopleMultiSortConfigured=true;
+      const list=JSON.parse(raw);
+      const seen=new Set();
+      return (Array.isArray(list)?list:[]).filter(l=>l&&MULTI_SORT_IDS.includes(l.id)&&!seen.has(l.id)&&seen.add(l.id))
+        .map(l=>({id:l.id,direction:l.direction==='asc'?'asc':'desc'})).slice(0,3);
+    }catch(_){return [];}
+  }
+  let peopleMultiSort=readPeopleMultiSort();
+  function setPeopleMultiSort(list){
+    peopleMultiSort=list;
+    peopleMultiSortConfigured=true;
+    try{localStorage.setItem(PEOPLE_MULTI_SORT_KEY,JSON.stringify(list));}catch(_){}
+  }
   function peopleSortValue(person, id) {
     if(id === 'lastAttendanceDate') {
       const date=person.lastAttendanceDate;
@@ -3272,12 +3302,27 @@
     if(head)head.innerHTML=columns.map(c=>{
       const [id,label]=c;
       if(!PEOPLE_SORT_FIELDS.has(id))return `<th class="col-${id}">${label}</th>`;
-      const active=peopleSort.id===id;
-      const arrow=active ? (peopleSort.direction==='desc'?'▼':'▲') : '↕';
-      return `<th class="col-${id}" aria-sort="${active?(peopleSort.direction==='desc'?'descending':'ascending'):'none'}"><button type="button" class="people-sort-button${active?' is-active':''}" data-people-sort="${id}" title="點擊排序${label}">${label} <span aria-hidden="true">${arrow}</span></button></th>`;
+      // 多層次排序：顯示第幾層（①②③）與方向；單一排序：顯示方向
+      const level=peopleMultiSort.findIndex(l=>l.id===id);
+      const multi=level>=0 ? peopleMultiSort[level] : null;
+      const active=multi ? true : peopleSort.id===id;
+      const direction=multi ? multi.direction : peopleSort.direction;
+      const arrow=active ? `${multi?'①②③'[level]:''}${direction==='desc'?'▼':'▲'}` : '↕';
+      return `<th class="col-${id}" aria-sort="${active?(direction==='desc'?'descending':'ascending'):'none'}"><button type="button" class="people-sort-button${active?' is-active':''}" data-people-sort="${id}" title="點擊排序${label}（會清除多層次排序）">${label} <span aria-hidden="true">${arrow}</span></button></th>`;
     }).join('');
     const rows=[...visible];
-    if(peopleSort.id){
+    if(peopleMultiSort.length){
+      rows.sort((a,b)=>{
+        for(const {id,direction} of peopleMultiSort){
+          const av=peopleSortValue(a,id),bv=peopleSortValue(b,id);
+          if(av===null&&bv===null)continue;
+          if(av===null)return 1;   // 沒有資料的一律排在最後
+          if(bv===null)return -1;
+          if(av!==bv)return direction==='desc'?bv-av:av-bv;
+        }
+        return compareText(a.name,b.name) || compareText(a.smallDistrict,b.smallDistrict);
+      });
+    } else if(peopleSort.id){
       const {id,direction}=peopleSort;
       rows.sort((a,b)=>{
         const av=peopleSortValue(a,id),bv=peopleSortValue(b,id);
@@ -3342,7 +3387,10 @@
     if(!button)return;
     const id=button.dataset.peopleSort;
     if(!PEOPLE_SORT_FIELDS.has(id))return;
+    // 點標題＝單一排序；多層次排序條件自動清除
+    if(peopleMultiSort.length){setPeopleMultiSort([]);peopleSort={id:null,direction:'desc'};}
     peopleSort=peopleSort.id===id ? {id,direction:peopleSort.direction==='desc'?'asc':'desc'} : {id,direction:PEOPLE_TEXT_SORT.has(id)?'asc':'desc'};
+    renderPeopleSortOptions();
     renderPeople();
   });
   function initPeopleColumnSettings(){
@@ -3411,6 +3459,114 @@
     renderPeopleColumnOptions();
   }
   initPeopleColumnSettings();
+
+  /* v1.10.0：排序設定面板（多層次排序） */
+  function renderPeopleSortOptions(){
+    const target=$('peopleSortOptions'); if(!target)return;
+    if(!peopleMultiSort.length){
+      target.innerHTML='<p class="people-sort-empty">尚未設定。按「新增一層」開始；點表格標題則只依該欄排序。</p>';
+    } else {
+      target.innerHTML=peopleMultiSort.map((level,i)=>{
+        const used=new Set(peopleMultiSort.map(l=>l.id));
+        const fieldOptions=MULTI_SORT_FIELDS.filter(f=>f[0]===level.id||!used.has(f[0]))
+          .map(f=>`<option value="${f[0]}"${f[0]===level.id?' selected':''}>${f[1]}</option>`).join('');
+        const f=MULTI_SORT_FIELDS.find(x=>x[0]===level.id);
+        return `<div class="people-column-item people-sort-item" data-sort-level="${i}">
+          <button type="button" class="people-column-handle" data-sort-handle="${i}" aria-label="拖曳調整第 ${i+1} 層順序" title="按住拖曳以調整層次">☰</button>
+          <span class="people-sort-level">第 ${i+1} 層</span>
+          <select class="people-sort-select" data-sort-field="${i}" aria-label="第 ${i+1} 層欄位">${fieldOptions}</select>
+          <select class="people-sort-select" data-sort-direction="${i}" aria-label="第 ${i+1} 層順序"><option value="desc"${level.direction==='desc'?' selected':''}>${f[2]}</option><option value="asc"${level.direction==='asc'?' selected':''}>${f[3]}</option></select>
+          <button type="button" class="people-sort-remove" data-sort-remove="${i}" aria-label="刪除第 ${i+1} 層">✕</button>
+        </div>`;
+      }).join('');
+    }
+    const add=$('peopleSortAdd');
+    if(add)add.disabled=peopleMultiSort.length>=MULTI_SORT_FIELDS.length;
+    const clear=$('peopleSortClear');
+    if(clear)clear.disabled=!peopleMultiSort.length;
+  }
+  function applyPeopleMultiSort(list){
+    setPeopleMultiSort(list);
+    if(list.length)peopleSort={id:null,direction:'desc'}; // 多層次排序取代單一排序
+    renderPeopleSortOptions();
+    renderPeople();
+  }
+  function initPeopleSortSettings(){
+    const toggle=$('peopleSortToggle'), panel=$('peopleSortPanel'), options=$('peopleSortOptions');
+    if(!toggle||!panel||!options)return;
+    const setOpen=open=>{
+      panel.classList.toggle('hidden',!open);
+      toggle.setAttribute('aria-expanded',String(open));
+      if(open){
+        // 欄位設定面板同時只開一個
+        $('peopleColumnsPanel')?.classList.add('hidden');
+        $('peopleColumnsToggle')?.setAttribute('aria-expanded','false');
+        // 第一次打開：預設一層「最近一次聚會日期：由新到舊」
+        if(!peopleMultiSortConfigured&&!peopleMultiSort.length)applyPeopleMultiSort([{id:'lastAttendanceDate',direction:'desc'}]);
+        else renderPeopleSortOptions();
+      }
+    };
+    toggle.addEventListener('click',()=>setOpen(panel.classList.contains('hidden')));
+    $('peopleColumnsToggle')?.addEventListener('click',()=>{panel.classList.add('hidden');toggle.setAttribute('aria-expanded','false');});
+    $('peopleSortClose').addEventListener('click',()=>setOpen(false));
+    $('peopleSortClear').addEventListener('click',()=>applyPeopleMultiSort([]));
+    $('peopleSortAdd').addEventListener('click',()=>{
+      const used=new Set(peopleMultiSort.map(l=>l.id));
+      const next=MULTI_SORT_IDS.find(id=>!used.has(id));
+      if(next)applyPeopleMultiSort([...peopleMultiSort,{id:next,direction:'desc'}]);
+    });
+    options.addEventListener('change',e=>{
+      const fi=e.target.dataset.sortField, di=e.target.dataset.sortDirection;
+      if(fi!==undefined){const list=peopleMultiSort.map(l=>({...l}));list[Number(fi)].id=e.target.value;applyPeopleMultiSort(list);}
+      else if(di!==undefined){const list=peopleMultiSort.map(l=>({...l}));list[Number(di)].direction=e.target.value==='asc'?'asc':'desc';applyPeopleMultiSort(list);}
+    });
+    options.addEventListener('click',e=>{
+      const rm=e.target.closest('[data-sort-remove]');
+      if(rm)applyPeopleMultiSort(peopleMultiSort.filter((_,i)=>i!==Number(rm.dataset.sortRemove)));
+    });
+    // 拖曳 ☰ 調整層次（滑鼠、手指都可以），放開時才套用
+    let dragging=null;
+    const finish=commit=>{
+      if(!dragging)return;
+      const d=dragging;dragging=null;
+      options.classList.remove('is-dragging');
+      options.querySelectorAll('.people-sort-item').forEach(el=>el.classList.remove('is-drag-source','is-drag-target'));
+      if(!commit||d.target===d.from)return;
+      const list=[...peopleMultiSort];const [moved]=list.splice(d.from,1);list.splice(d.target,0,moved);
+      applyPeopleMultiSort(list);
+    };
+    options.addEventListener('pointerdown',event=>{
+      const handle=event.target.closest('[data-sort-handle]');
+      if(!handle||event.button!==0)return;
+      const i=Number(handle.dataset.sortHandle);
+      dragging={from:i,target:i};
+      handle.setPointerCapture(event.pointerId);
+      options.classList.add('is-dragging');
+      handle.closest('.people-sort-item').classList.add('is-drag-source');
+      event.preventDefault();
+    });
+    options.addEventListener('pointermove',event=>{
+      if(!dragging)return;
+      const el=document.elementFromPoint(event.clientX,event.clientY)?.closest('.people-sort-item');
+      if(!el||!options.contains(el))return;
+      dragging.target=Number(el.dataset.sortLevel);
+      options.querySelectorAll('.people-sort-item').forEach(x=>x.classList.toggle('is-drag-target',x===el));
+    });
+    options.addEventListener('pointerup',()=>finish(true));
+    options.addEventListener('pointercancel',()=>finish(false));
+    options.addEventListener('keydown',event=>{
+      const handle=event.target.closest('[data-sort-handle]');
+      if(!handle||!event.altKey||!['ArrowUp','ArrowDown'].includes(event.key))return;
+      event.preventDefault();
+      const i=Number(handle.dataset.sortHandle),j=i+(event.key==='ArrowUp'?-1:1);
+      if(j<0||j>=peopleMultiSort.length)return;
+      const list=[...peopleMultiSort];[list[i],list[j]]=[list[j],list[i]];
+      applyPeopleMultiSort(list);
+      options.querySelector(`[data-sort-handle="${j}"]`)?.focus();
+    });
+    renderPeopleSortOptions();
+  }
+  initPeopleSortSettings();
 
   /* v1.1.6：羣組複選僅在人員明細顯示，不再影響牧養圖表。 */
   function renderPeopleGroupButtons() {

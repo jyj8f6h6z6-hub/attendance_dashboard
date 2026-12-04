@@ -788,6 +788,12 @@
 
         <div class="people-columns-toolbar">
           <button type="button" id="visitationExportButton" class="visitation-export-btn" disabled>⬇ 匯出 Excel 看望報表</button>
+          <button type="button" id="peopleSortToggle" class="people-columns-toggle" aria-expanded="false" aria-controls="peopleSortPanel">⇅ 排序設定</button>
+          <div id="peopleSortPanel" class="people-columns-panel people-sort-panel hidden">
+            <div class="people-columns-title">多層次排序</div>
+            <div id="peopleSortOptions" class="people-columns-options"></div>
+            <div class="people-columns-footer"><button type="button" id="peopleSortAdd">＋ 新增一層</button><button type="button" id="peopleSortClear">清除排序</button><button type="button" id="peopleSortClose">完成</button></div>
+          </div>
           <button type="button" id="peopleColumnsToggle" class="people-columns-toggle" aria-expanded="false" aria-controls="peopleColumnsPanel">⚙ 欄位設定</button>
           <div id="peopleColumnsPanel" class="people-columns-panel hidden">
             <div class="people-columns-title">顯示欄位與排列順序</div>

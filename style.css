@@ -1989,3 +1989,37 @@ body.admin-mode .viewer-only { display: none !important; }
     align-items: center;
   }
 }
+
+/* v1.10.0：排序設定面板（多層次排序），沿用欄位設定面板樣式 */
+.people-sort-panel { width: min(440px, calc(100vw - 40px)); }
+.people-sort-item { gap: 8px; }
+.people-sort-level { flex: 0 0 auto; font-size: 13px; font-weight: 700; color: #456474; }
+.people-sort-select {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 7px 8px;
+  border: 1px solid #d7e0e5;
+  border-radius: 8px;
+  background: #fff;
+  color: #2f4650;
+  font: inherit;
+  font-size: 14px;
+}
+.people-sort-select[data-sort-direction] { flex: 0 0 auto; }
+.people-sort-remove {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #e3c9c6;
+  border-radius: 8px;
+  background: #fff;
+  color: #a04b44;
+  font: inherit;
+  cursor: pointer;
+}
+.people-sort-empty { margin: 4px 0 8px; color: #627580; font-size: 13px; line-height: 1.6; }
+.people-columns-footer button:disabled { opacity: .45; cursor: not-allowed; }
+@media (max-width: 680px) {
+  .people-sort-item { flex-wrap: wrap; }
+  .people-sort-select[data-sort-field] { flex-basis: calc(100% - 140px); }
+}
