@@ -37,7 +37,7 @@
   let restoringLocalData = false;
 
   // 目前載入資料的原始列資料；管理者用來產生網站加密資料檔（data-vault.js）。
-  const sourceRows = { attendance: null, baptism: null, fromExcel: false };
+  const sourceRows = { attendance: null, fromExcel: false };
   let settingsSaveTimer = null;
 
   // v1.2.0：只有分析範圍（資料、統計名單、分析篩選大區／小區）改變時，才重算牧養分析圖與羣組季度比較。
@@ -47,6 +47,8 @@
   function openLocalDb() { return new Promise((resolve,reject)=>{ const r=indexedDB.open(LOCAL_DB_NAME,1); r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains(LOCAL_DB_STORE))db.createObjectStore(LOCAL_DB_STORE);}; r.onsuccess=()=>resolve(r.result); r.onerror=()=>reject(r.error); }); }
   async function putLocalFile(key,value){const db=await openLocalDb();await new Promise((resolve,reject)=>{const tx=db.transaction(LOCAL_DB_STORE,'readwrite');tx.objectStore(LOCAL_DB_STORE).put(value,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();}
   async function getLocalFile(key){const db=await openLocalDb();const value=await new Promise((resolve,reject)=>{const tx=db.transaction(LOCAL_DB_STORE,'readonly');const r=tx.objectStore(LOCAL_DB_STORE).get(key);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error);});db.close();return value;}
+  // v1.9.0 起不再使用受浸報表：刪除以前存在瀏覽器裡的那份
+  async function deleteLocalFile(key){const db=await openLocalDb();await new Promise((resolve,reject)=>{const tx=db.transaction(LOCAL_DB_STORE,'readwrite');tx.objectStore(LOCAL_DB_STORE).delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();}
   async function clearLocalFiles(){const db=await openLocalDb();await new Promise((resolve,reject)=>{const tx=db.transaction(LOCAL_DB_STORE,'readwrite');tx.objectStore(LOCAL_DB_STORE).clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();}
 
   const state = {
@@ -57,9 +59,6 @@
     windowWeeks: 12,
     indexes: {},
     recentCols: [],
-
-    baptismFileName: '',
-    baptismByName: new Map(),
 
     selectedGroups: new Set(),
     selectedStatuses: new Set(),
@@ -97,8 +96,6 @@
   const els = {
     fileInput: $('fileInput'),
     fileName: $('fileName'),
-    baptismFileInput: $('baptismFileInput'),
-    baptismFileName: $('baptismFileName'),
     error: $('errorMessage'),
     dashboard: $('dashboard'),
     clearBtn: $('clearBtn'),
@@ -170,8 +167,6 @@
     analysisDistrictButtons: $('analysisDistrictButtons'),
     analysisSmallDistrictButtons: $('analysisSmallDistrictButtons'),
     analysisSmallDistrictRow: $('analysisSmallDistrictRow'),
-    analysisBelieverButtons: $('analysisBelieverButtons'),
-    analysisBelieverRow: $('analysisBelieverRow'),
     districtFilter: $('districtFilter'),
     smallDistrictFilter:
       $('smallDistrictFilter'),
@@ -191,8 +186,6 @@
     populationExcludedCount:
       $('populationExcludedCount'),
 
-    newBelieverFilter:
-      $('newBelieverFilter'),
 
     groupMultiSelect:
       $('groupMultiSelect'),
@@ -379,67 +372,6 @@
     }
 
     return normalized;
-  }
-
-
-  function baptismValueToDate(value) {
-
-    if (
-      typeof value === 'string'
-    ) {
-
-      const s =
-        value.trim();
-
-
-      const m =
-        s.match(
-          /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/
-        );
-
-
-      if (m) {
-
-        const year = Number(m[1]);
-        const month = Number(m[2]);
-        const day = Number(m[3]);
-
-
-        if (
-          month < 1 ||
-          month > 12 ||
-          day < 1 ||
-          day > 31
-        ) {
-          return null;
-        }
-
-
-        const d =
-          new Date(
-            year,
-            month - 1,
-            day
-          );
-
-
-        if (
-          d.getFullYear() !== year ||
-          d.getMonth() !== month - 1 ||
-          d.getDate() !== day
-        ) {
-          return null;
-        }
-
-
-        return d;
-      }
-    }
-
-
-    return excelDateToDate(
-      value
-    );
   }
 
 
@@ -640,14 +572,6 @@
     }
 
 
-    const baptismIndex =
-      findHeaderIndex([
-        '受浸日期',
-        '受浸日',
-        '受浸'
-      ]);
-
-
     const today =
       new Date();
 
@@ -715,16 +639,13 @@
 
 
     state.indexes = {
-      ...indexes,
-      baptism:
-        baptismIndex
+      ...indexes
     };
 
 
     /*
      * 匯入新點名報表時，
      * 清除上一份圖表點擊與人員明細區域篩選狀態。
-     * 已匯入的受浸報表保留，可直接重新配對。
      */
     state.selectedPeopleDistricts =
       new Set();
@@ -746,191 +667,6 @@
 
 
     recalculate();
-
-
-    if (
-      baptismIndex < 0 &&
-      !state.baptismByName.size
-    ) {
-
-      els.error.textContent =
-        '提醒：點名報表沒有受浸日期，請再匯入受浸報表以顯示受浸日並判斷初信。';
-    }
-  }
-
-
-  function analyzeBaptismWorkbook(
-    arrayBuffer,
-    fileName
-  ) {
-    const rows = readBaptismRows(arrayBuffer);
-    analyzeBaptismRows(rows, fileName);
-    sourceRows.baptism = { name: fileName, rows };
-  }
-
-
-  function readBaptismRows(
-    arrayBuffer
-  ) {
-
-    const workbook =
-      XLSX.read(
-        arrayBuffer,
-        {
-          type: 'array',
-          cellDates: false,
-          raw: true
-        }
-      );
-
-
-    const baptismSheetName =
-      workbook.SheetNames.find(
-        name =>
-          String(name).trim() ===
-          '受浸名單'
-      );
-
-
-    if (!baptismSheetName) {
-      throw new Error(
-        '受浸報表找不到第 5 個工作表「受浸名單」。'
-      );
-    }
-
-
-    const rows =
-      XLSX.utils.sheet_to_json(
-        workbook.Sheets[
-          baptismSheetName
-        ],
-        {
-          header: 1,
-          raw: true,
-          defval: ''
-        }
-      );
-
-
-    return rows;
-  }
-
-
-  function analyzeBaptismRows(
-    rows,
-    fileName
-  ) {
-
-    if (
-      !Array.isArray(rows) ||
-      rows.length < 2
-    ) {
-      throw new Error(
-        '「受浸名單」工作表沒有足夠資料。'
-      );
-    }
-
-
-    const header =
-      rows[0].map(
-        v =>
-          String(
-            v ?? ''
-          ).trim()
-      );
-
-
-    const nameIndex =
-      header.indexOf('姓名');
-
-
-    const baptismIndex =
-      ['受浸日', '受浸日期', '受浸']
-        .map(
-          name =>
-            header.indexOf(name)
-        )
-        .find(
-          i => i >= 0
-        ) ?? -1;
-
-
-    if (
-      nameIndex < 0 ||
-      baptismIndex < 0
-    ) {
-      throw new Error(
-        '「受浸名單」缺少「姓名」或「受浸日」欄位。'
-      );
-    }
-
-
-    const baptismByName =
-      new Map();
-
-
-    rows
-      .slice(1)
-      .forEach(
-        row => {
-
-          const name =
-            String(
-              row[nameIndex] ?? ''
-            ).trim();
-
-
-          const baptismDate =
-            baptismValueToDate(
-              row[baptismIndex]
-            );
-
-
-          if (
-            !name ||
-            !baptismDate
-          ) {
-            return;
-          }
-
-
-          /*
-           * 同姓名若在受浸名單出現多筆，採較新的受浸日。
-           * 一般情況不會影響單一姓名資料。
-           */
-          const existing =
-            baptismByName.get(name);
-
-
-          if (
-            !existing ||
-            baptismDate > existing
-          ) {
-            baptismByName.set(
-              name,
-              baptismDate
-            );
-          }
-        }
-      );
-
-
-    state.baptismFileName =
-      fileName;
-
-    state.baptismByName =
-      baptismByName;
-
-
-    els.baptismFileName.textContent =
-      `${fileName}｜${baptismByName.size} 人有受浸日期`;
-
-
-    if (
-      state.rows.length
-    ) {
-      recalculate();
-    }
   }
 
 
@@ -1122,51 +858,6 @@
               attendedDates.length;
 
 
-            const baptismDate =
-              indexes.baptism >= 0
-                ? excelDateToDate(
-                    row[
-                      indexes.baptism
-                    ]
-                  )
-                : (
-                    state.baptismByName.get(
-                      name
-                    ) || null
-                  );
-
-
-            const weeksSinceBaptism =
-              baptismDate &&
-              referenceDate
-                ? Math.floor(
-                    (
-                      referenceDate -
-                      baptismDate
-                    ) /
-                    MS_WEEK
-                  )
-                : null;
-
-
-            let newBelieverStatus =
-              'unknown';
-
-
-            if (
-              weeksSinceBaptism !== null
-            ) {
-
-              newBelieverStatus =
-                (
-                  weeksSinceBaptism >= 0 &&
-                  weeksSinceBaptism <= 104
-                )
-                  ? 'yes'
-                  : 'no';
-            }
-
-
             return {
 
               rowNumber:
@@ -1198,14 +889,6 @@
                     indexes.group
                   ] ?? ''
                 ).trim(),
-
-              baptismDate,
-
-              newBelieverStatus,
-
-              isNewBeliever:
-                newBelieverStatus ===
-                'yes',
 
               recentAttendance,
 
@@ -1326,30 +1009,12 @@
       people.length || 1;
 
 
-    const newBelievers =
-      people.filter(
-        p =>
-          p.newBelieverStatus ===
-          'yes'
-      ).length;
-
-
     const cards = [
 
       [
         '總人數',
         people.length,
         '統計名單'
-      ],
-
-      [
-        '初信',
-        newBelievers,
-        `${(
-          newBelievers /
-          total *
-          100
-        ).toFixed(1)}%`
       ],
 
       ...STATUS_ORDER.map(
@@ -2447,14 +2112,6 @@
                 : 0;
 
 
-            const nb =
-              people.filter(
-                p =>
-                  p.newBelieverStatus ===
-                  'yes'
-              ).length;
-
-
             return `
               <tr>
 
@@ -2465,7 +2122,6 @@
                 </td>
 
                 <td>${people.length}</td>
-                <td>${nb}</td>
                 <td>${c[STATUS.WEEKLY]}</td>
                 <td>${c[STATUS.REGULAR]}</td>
                 <td>${c[STATUS.OCCASIONAL]}</td>
@@ -2549,31 +2205,6 @@
       els.analysisSmallDistrictButtons.innerHTML = '';
     }
 
-    /*
-     * 初信只保留一顆按鈕：
-     * 未按 = 全部；按下 = 只看初信；再按一次 = 取消。
-     * 若目前完全沒有受浸日期來源，就把整列隱藏。
-     */
-    const hasBaptismData =
-      state.indexes.baptism >= 0 ||
-      state.baptismByName.size > 0;
-
-    if (els.analysisBelieverRow) {
-      els.analysisBelieverRow.classList.toggle('hidden', !hasBaptismData);
-    }
-
-    if (!hasBaptismData) {
-      els.newBelieverFilter.value = '';
-      els.analysisBelieverButtons.innerHTML = '';
-    } else {
-      const onlyNewBelievers = els.newBelieverFilter.value === 'yes';
-      els.analysisBelieverButtons.innerHTML = makeAnalysisButton(
-        'yes',
-        '初信',
-        onlyNewBelievers,
-        'data-analysis-believer'
-      );
-    }
   }
 
   function buildFilters() {
@@ -3127,9 +2758,6 @@
     const selectedSmalls =
       state.selectedAnalysisSmallDistricts;
 
-    const nb =
-      els.newBelieverFilter.value;
-
     const selectedGroups =
       state.selectedGroups;
 
@@ -3168,17 +2796,12 @@
             !selectedStatuses.size ||
             selectedStatuses.has(p.status);
 
-          const matchesNewBeliever =
-            !nb ||
-            p.newBelieverStatus === nb;
-
           return (
             matchesSearch &&
             matchesDistrict &&
             matchesSmallDistrict &&
             matchesGroup &&
-            matchesStatus &&
-            matchesNewBeliever
+            matchesStatus
           );
         }
       );
@@ -3568,8 +3191,6 @@
     ['rank','排',p=>escapeHtml(p.rank || '—')],
     ['name','姓名',p=>`<strong>${escapeHtml(p.name)}</strong>`],
     ['group','羣組',p=>escapeHtml(p.group)],
-    ['baptismDate','受浸日期',p=>p.baptismDate ? fmtDate(p.baptismDate) : '—'],
-    ['newBeliever','初信',p=>p.newBelieverStatus === 'yes' ? '<span class="new-believer">初信</span>' : p.newBelieverStatus === 'no' ? '非初信' : '—'],
     ['status','聚會情況',p=>`<span class="status ${STATUS_CLASS[p.status]}">${escapeHtml(p.status)}</span>`],
     ['lastAttendanceDate','最近一次聚會日期',p=>p.lastAttendanceDate ? fmtDate(p.lastAttendanceDate) : '—'],
     ['recentAttendance','近期出席',p=>`${p.recentAttendance} / ${p.recentWeeks}`],
@@ -3578,7 +3199,7 @@
   ];
   const defaultPeopleColumnIds = PEOPLE_COLUMNS.map(c=>c[0]);
   // 預設不顯示的欄位（可在「欄位設定」打開）；已自訂過欄位的人維持自己的設定。
-  const DEFAULT_HIDDEN_COLUMNS = new Set(['baptismDate','newBeliever','recentRate']);
+  const DEFAULT_HIDDEN_COLUMNS = new Set(['recentRate']);
   const defaultVisibleColumnIds = defaultPeopleColumnIds.filter(id=>!DEFAULT_HIDDEN_COLUMNS.has(id));
   // 「排」只在人員明細選了特定小區後才顯示（欄位設定仍可整個關閉）。
   function isRankColumnActive(){
@@ -3609,14 +3230,33 @@
     }).join('');
   }
   // v1.1.7：排序僅影響人員明細，並依欄位 ID 而非畫面位置判斷。
-  const PEOPLE_SORT_FIELDS = new Set(['rank','lastAttendanceDate','recentAttendance','recentRate','totalAttendance']);
+  const PEOPLE_SORT_FIELDS = new Set(['district','smallDistrict','rank','lastAttendanceDate','recentAttendance','recentRate','totalAttendance']);
+  // 文字欄位：第一次點由小到大（大區依一、二、三…；小區依自然數字 1-1…1-9、1-10）
+  const PEOPLE_TEXT_SORT = new Set(['district','smallDistrict','rank']);
+  const CN_NUM = {一:1,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10};
+  function districtNumber(name){
+    const m=String(name||'').match(/^([一二三四五六七八九十]+)/);
+    if(!m) return null;
+    const s=m[1];
+    if(s.length===1) return CN_NUM[s];
+    if(s[0]==='十') return 10+(CN_NUM[s[1]]||0);
+    return (CN_NUM[s[0]]||0)*10+(s[2]?CN_NUM[s[2]]:(s[1]==='十'?0:CN_NUM[s[1]]||0));
+  }
+  function compareText(a,b){return String(a||'').localeCompare(String(b||''),'zh-Hant-TW',{numeric:true,sensitivity:'base'});}
+  function compareDistrict(a,b){
+    const na=districtNumber(a),nb=districtNumber(b);
+    if(na!==null&&nb!==null&&na!==nb) return na-nb;
+    if(na!==null&&nb===null) return -1;
+    if(na===null&&nb!==null) return 1;
+    return compareText(a,b);
+  }
   let peopleSort = {id:null, direction:'desc'};
   function peopleSortValue(person, id) {
     if(id === 'lastAttendanceDate') {
       const date=person.lastAttendanceDate;
       return date instanceof Date && Number.isFinite(date.getTime()) ? date.getTime() : null;
     }
-    if(id === 'rank') return String(person.rank || '').trim() || null;
+    if(PEOPLE_TEXT_SORT.has(id)) return String(person[id] || '').trim() || null;
     const value=Number(person[id]);
     return Number.isFinite(value) ? value : null;
   }
@@ -3643,9 +3283,17 @@
         const av=peopleSortValue(a,id),bv=peopleSortValue(b,id);
         if(av===null)return bv===null?0:1;
         if(bv===null)return -1;
+        if(id === 'district'){
+          const compare=compareDistrict(av,bv);
+          return (direction==='desc'?-compare:compare) || compareText(a.smallDistrict,b.smallDistrict) || compareText(a.rank,b.rank) || compareText(a.name,b.name);
+        }
+        if(id === 'smallDistrict'){
+          const compare=compareDistrict(a.district,b.district)||compareText(av,bv);
+          return (direction==='desc'?-compare:compare) || compareText(a.rank,b.rank) || compareText(a.name,b.name);
+        }
         if(id === 'rank'){
-          const compare=av.localeCompare(bv,'zh-Hant-TW',{numeric:true,sensitivity:'base'});
-          return (direction==='desc'?-compare:compare) || String(a.smallDistrict||'').localeCompare(String(b.smallDistrict||''),'zh-Hant-TW',{numeric:true}) || String(a.name||'').localeCompare(String(b.name||''),'zh-Hant-TW');
+          const compare=compareText(av,bv);
+          return (direction==='desc'?-compare:compare) || compareText(a.smallDistrict,b.smallDistrict) || compareText(a.name,b.name);
         }
         return direction==='desc'?bv-av:av-bv;
       });
@@ -3694,7 +3342,7 @@
     if(!button)return;
     const id=button.dataset.peopleSort;
     if(!PEOPLE_SORT_FIELDS.has(id))return;
-    peopleSort=peopleSort.id===id ? {id,direction:peopleSort.direction==='desc'?'asc':'desc'} : {id,direction:id==='rank'?'asc':'desc'};
+    peopleSort=peopleSort.id===id ? {id,direction:peopleSort.direction==='desc'?'asc':'desc'} : {id,direction:PEOPLE_TEXT_SORT.has(id)?'asc':'desc'};
     renderPeople();
   });
   function initPeopleColumnSettings(){
@@ -3937,7 +3585,7 @@
   globalThis.AttendanceDashboardAPI = {
     getAnalysisBasePeople() {
       // v1.1.6: 牧養圖表只受大區／小區與統計名單設定影響。
-      // 人員明細專用的羣組、聚會情況、姓名及初信條件不影響六張圖表。
+      // 人員明細專用的羣組、聚會情況、姓名條件不影響六張圖表。
       const district = els.districtFilter.value;
       const smalls = state.selectedAnalysisSmallDistricts;
       return getPopulationBase().people
@@ -3976,7 +3624,7 @@
       state.chartType || state.chartGroup || state.chartDistrict ||
       state.selectedPeopleDistricts.size || state.selectedPeopleSmallDistricts.size || state.selectedPeopleRanks.size ||
       state.selectedGroups.size || state.selectedStatuses.size ||
-      els.searchInput?.value.trim() || els.newBelieverFilter?.value
+      els.searchInput?.value.trim()
     );
   }
 
@@ -4031,7 +3679,6 @@
     state.selectedGroups = new Set();
     state.selectedStatuses = new Set();
     if (els.searchInput) els.searchInput.value = '';
-    if (els.newBelieverFilter) els.newBelieverFilter.value = '';
     renderPeople();
     updateChartFilterUI();
   }
@@ -4086,9 +3733,8 @@
     state.selectedStatuses = new Set(chartStatuses[type] || []);
     state.selectedPeopleDistricts = district ? new Set([district]) : new Set();
     state.selectedPeopleSmallDistricts = new Set();
-    // 姓名搜尋與初信選項屬於人員明細的額外限制，也須清除。
+    // 姓名搜尋屬於人員明細的額外限制，也須清除。
     els.searchInput.value = '';
-    els.newBelieverFilter.value = '';
 
     renderPeople();
 
@@ -4200,12 +3846,13 @@
     return escapeHtml(v);
   }
 
-  function collectAnalysisSettings(){return{totalAttendance:els.totalAttendanceFilter?.value||'',absenceWeeks:els.absenceWeeksFilter?.value||'',district:els.districtFilter?.value||'',smallDistricts:[...state.selectedAnalysisSmallDistricts],groups:[...state.selectedGroups],statuses:[...state.selectedStatuses],newBeliever:els.newBelieverFilter?.value||'',search:els.searchInput?.value||'',trendDistrict:els.trendDistrictFilter?.value||'',trendSmallDistrict:els.trendSmallDistrictFilter?.value||'',quarterFromKey:state.quarterFromKey,quarterToKey:state.quarterToKey,peopleDistricts:[...state.selectedPeopleDistricts],peopleSmallDistricts:[...state.selectedPeopleSmallDistricts],peopleRanks:[...state.selectedPeopleRanks]};}
+  function collectAnalysisSettings(){return{totalAttendance:els.totalAttendanceFilter?.value||'',absenceWeeks:els.absenceWeeksFilter?.value||'',district:els.districtFilter?.value||'',smallDistricts:[...state.selectedAnalysisSmallDistricts],groups:[...state.selectedGroups],statuses:[...state.selectedStatuses],search:els.searchInput?.value||'',trendDistrict:els.trendDistrictFilter?.value||'',trendSmallDistrict:els.trendSmallDistrictFilter?.value||'',quarterFromKey:state.quarterFromKey,quarterToKey:state.quarterToKey,peopleDistricts:[...state.selectedPeopleDistricts],peopleSmallDistricts:[...state.selectedPeopleSmallDistricts],peopleRanks:[...state.selectedPeopleRanks]};}
   function saveAnalysisSettings(){if(restoringLocalData||!state.rows.length)return;try{localStorage.setItem(LOCAL_SETTINGS_KEY,JSON.stringify(collectAnalysisSettings()));}catch(err){console.warn('無法保存分析選項',err);}}
   function scheduleSaveAnalysisSettings(){clearTimeout(settingsSaveTimer);settingsSaveTimer=setTimeout(saveAnalysisSettings,80);}
   function readAnalysisSettings(){try{return JSON.parse(localStorage.getItem(LOCAL_SETTINGS_KEY)||'null');}catch(_){return null;}}
-  function applyAnalysisSettings(saved){if(!saved||!state.rows.length)return;if(els.totalAttendanceFilter)els.totalAttendanceFilter.value='';if(els.absenceWeeksFilter)els.absenceWeeksFilter.value=yearsToWeeks(weeksToYears(saved.absenceWeeks));if(els.districtFilter)els.districtFilter.value=document.body.classList.contains('list-mode')?'':(saved.district||'');updateSmallDistrictOptions();state.selectedAnalysisSmallDistricts=new Set(document.body.classList.contains('list-mode')?[]:(saved.smallDistricts||[]));state.selectedGroups=new Set(saved.groups||[]);state.selectedStatuses=new Set(saved.statuses||[]);if(els.newBelieverFilter)els.newBelieverFilter.value=saved.newBeliever||'';if(els.searchInput)els.searchInput.value=saved.search||'';if(els.trendDistrictFilter)els.trendDistrictFilter.value=saved.trendDistrict||'';if(els.trendSmallDistrictFilter)els.trendSmallDistrictFilter.value=saved.trendSmallDistrict||'';state.quarterFromKey=saved.quarterFromKey||'';state.quarterToKey=saved.quarterToKey||'';state.selectedPeopleDistricts=new Set(saved.peopleDistricts||[]);state.selectedPeopleSmallDistricts=new Set(saved.peopleSmallDistricts||[]);state.selectedPeopleRanks=new Set(saved.peopleRanks||[]);renderAll();}
+  function applyAnalysisSettings(saved){if(!saved||!state.rows.length)return;if(els.totalAttendanceFilter)els.totalAttendanceFilter.value='';if(els.absenceWeeksFilter)els.absenceWeeksFilter.value=yearsToWeeks(weeksToYears(saved.absenceWeeks));if(els.districtFilter)els.districtFilter.value=document.body.classList.contains('list-mode')?'':(saved.district||'');updateSmallDistrictOptions();state.selectedAnalysisSmallDistricts=new Set(document.body.classList.contains('list-mode')?[]:(saved.smallDistricts||[]));state.selectedGroups=new Set(saved.groups||[]);state.selectedStatuses=new Set(saved.statuses||[]);if(els.searchInput)els.searchInput.value=saved.search||'';if(els.trendDistrictFilter)els.trendDistrictFilter.value=saved.trendDistrict||'';if(els.trendSmallDistrictFilter)els.trendSmallDistrictFilter.value=saved.trendSmallDistrict||'';state.quarterFromKey=saved.quarterFromKey||'';state.quarterToKey=saved.quarterToKey||'';state.selectedPeopleDistricts=new Set(saved.peopleDistricts||[]);state.selectedPeopleSmallDistricts=new Set(saved.peopleSmallDistricts||[]);state.selectedPeopleRanks=new Set(saved.peopleRanks||[]);renderAll();}
   async function restoreLocalData(){
+    deleteLocalFile('baptism').catch(()=>{});
     if(!globalThis.indexedDB||!globalThis.XLSX)return;
     const vault=globalThis.AttendanceVault;
     let attendance=null;
@@ -4218,7 +3865,7 @@
     }
     if(!attendance?.buffer){vault?.showUnlock();return;}
     restoringLocalData=true;
-    try{const baptism=await getLocalFile('baptism');analyzeWorkbook(attendance.buffer,attendance.name||'本機點名資料');els.fileName.textContent=`${attendance.name||'本機點名資料'}｜已從本機載入`;if(baptism?.buffer)analyzeBaptismWorkbook(baptism.buffer,baptism.name||'本機受浸資料');applyAnalysisSettings(readAnalysisSettings());}catch(err){console.warn('本機資料載入失敗',err);els.error.textContent='本機保存資料無法載入，請重新匯入報表。';}finally{restoringLocalData=false;}
+    try{analyzeWorkbook(attendance.buffer,attendance.name||'本機點名資料');els.fileName.textContent=`${attendance.name||'本機點名資料'}｜已從本機載入`;applyAnalysisSettings(readAnalysisSettings());}catch(err){console.warn('本機資料載入失敗',err);els.error.textContent='本機保存資料無法載入，請重新匯入報表。';}finally{restoringLocalData=false;}
     vault?.refreshAdmin();
     vault?.showUnlock();
   }
@@ -4228,11 +3875,10 @@
     restoringLocalData=true;
     try{
       analyzeAttendanceRows(payload.attendance.rows,payload.attendance.name||'網站資料');
-      sourceRows.attendance=payload.attendance;sourceRows.baptism=null;sourceRows.fromExcel=false;
+      sourceRows.attendance=payload.attendance;sourceRows.fromExcel=false;
       const lastDate=state.dateColumns[state.dateColumns.length-1]?.date;
       const until=lastDate?`更新至 ${fmtDate(lastDate)}`:'';
       els.fileName.textContent=`網站資料${until?'｜'+until:''}`;
-      if(payload.baptism?.rows){analyzeBaptismRows(payload.baptism.rows,payload.baptism.name||'網站受浸資料');sourceRows.baptism=payload.baptism;els.baptismFileName.textContent='網站資料｜已包含受浸報表';}
       els.error.textContent='';
       applyAnalysisSettings(readAnalysisSettings());
     }finally{restoringLocalData=false;}
@@ -4299,58 +3945,10 @@
   }
 
 
-  async function onBaptismFile(file) {
-
-    els.error.textContent =
-      '';
-
-
-    els.baptismFileName.textContent =
-      file.name;
-
-
-    try {
-
-      if (
-        !globalThis.XLSX
-      ) {
-
-        throw new Error(
-          'Excel 解析元件尚未載入。請確認網路連線，或依 README 將 SheetJS 改為本機 vendor。'
-        );
-      }
-
-
-      const buffer =
-        await file.arrayBuffer();
-
-
-      analyzeBaptismWorkbook(
-        buffer,
-        file.name
-      );
-
-      await putLocalFile('baptism',{name:file.name,buffer,savedAt:Date.now()});
-      saveAnalysisSettings();
-      globalThis.AttendanceVault?.refreshAdmin();
-
-
-    } catch (err) {
-
-      console.error(err);
-
-
-      els.error.textContent =
-        err?.message ||
-        '無法讀取這份受浸報表。';
-    }
-  }
-
-
   function clearData() {
 
     clearLocalFiles().catch(err=>console.warn('清除本機資料失敗',err));
-    sourceRows.attendance=null;sourceRows.baptism=null;sourceRows.fromExcel=false;
+    sourceRows.attendance=null;sourceRows.fromExcel=false;
     globalThis.AttendanceVault?.forget();
     try{localStorage.removeItem(LOCAL_SETTINGS_KEY);localStorage.removeItem(LOCAL_VIEW_MODE_KEY);localStorage.removeItem(PEOPLE_COLUMNS_KEY);}catch(_){}
 
@@ -4363,11 +3961,6 @@
     state.people = [];
 
     state.recentCols = [];
-
-    state.baptismFileName = '';
-
-    state.baptismByName =
-      new Map();
 
     state.windowWeeks = 12;
 
@@ -4408,16 +4001,8 @@
       '';
 
 
-    els.baptismFileInput.value =
-      '';
-
-
     els.fileName.textContent =
       '尚未選擇點名報表';
-
-
-    els.baptismFileName.textContent =
-      '尚未選擇受浸報表';
 
 
     els.error.textContent =
@@ -4463,10 +4048,6 @@
       '';
 
 
-    els.newBelieverFilter.value =
-      '';
-
-
     closeMultiSelects();
   }
 
@@ -4493,20 +4074,6 @@
   );
 
 
-  els.baptismFileInput.addEventListener(
-    'change',
-    e => {
-
-      const file =
-        e.target.files?.[0];
-
-
-      if (file) {
-
-        onBaptismFile(file);
-      }
-    }
-  );
 
   /*
    * ========================================
@@ -4632,15 +4199,6 @@
       return;
     }
 
-    const believerBtn = e.target.closest('[data-analysis-believer]');
-    if (believerBtn) {
-      const value = believerBtn.dataset.analysisBeliever || '';
-      els.newBelieverFilter.value =
-        els.newBelieverFilter.value === value ? '' : value;
-      renderAnalysisFilterButtons();
-      renderPeople();
-      return;
-    }
   });
 
   document.addEventListener('click', e => {
@@ -4714,8 +4272,7 @@
 
   [
     els.searchInput,
-    els.smallDistrictFilter,
-    els.newBelieverFilter
+    els.smallDistrictFilter
   ].forEach(
     el => {
 

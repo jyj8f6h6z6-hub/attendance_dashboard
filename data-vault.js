@@ -440,8 +440,7 @@
         format: 1,
         createdAt: Date.now(),
         dataUntil: globalThis.AttendanceApp.getDataUntil?.() || lastDateHeader(src.attendance.rows),
-        attendance: { name: src.attendance.name || '點名報表', rows: src.attendance.rows },
-        baptism: src.baptism?.rows ? { name: src.baptism.name || '受浸報表', rows: src.baptism.rows } : null
+        attendance: { name: src.attendance.name || '點名報表', rows: src.attendance.rows }
       };
       const bytes = await encryptPayload(payload, key, salt, iterations);
       // 下載前先自我檢查：用同一組密碼解得開，內容列數一致。
@@ -452,8 +451,7 @@
       $('adminPassword2').value = '';
       const size = Math.max(1, Math.round(bytes.length / 1024));
       setAdminStatus(
-        `已下載 data.enc（${size} KB，資料到 ${payload.dataUntil || '最新一週'}` +
-        `${payload.baptism ? '，含受浸報表' : '，未含受浸報表'}）。` +
+        `已下載 data.enc（${size} KB，資料到 ${payload.dataUntil || '最新一週'}）。` +
         '請放到網站資料夾、覆蓋舊的 data.enc，再從 VS Code 提交推送。' +
         (changed ? '密碼已更換，請把新密碼告訴需要的同工。' : '')
       );

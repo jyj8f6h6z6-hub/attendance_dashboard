@@ -53,9 +53,9 @@ main {
 .upload-copy { max-width: 760px; }
 
 .upload-actions {
-  width: min(760px, 100%);
+  width: min(380px, 100%);
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 14px;
 }
 
@@ -73,10 +73,6 @@ main {
   color: var(--text);
 }
 
-.file-button.secondary {
-  background: #4f6770;
-}
-.privacy { margin: 8px 0 20px; color: var(--accent); font-weight: 650; }
 
 .file-button, .btn {
   border: 0;
@@ -281,18 +277,6 @@ footer {
   font-size: 12px;
 }
 
-.new-believer {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 9px;
-  border-radius: 999px;
-  background: #e8f2ff;
-  color: #245b91;
-  font-weight: 700;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
 /* 隱藏的舊版羣組 / 聚會情況勾選項（保留作為程式狀態） */
 .group-option {
   display: flex;
@@ -376,12 +360,6 @@ select:focus-visible {
   }
 }
 
-
-@media (max-width: 680px) {
-  .upload-actions {
-    grid-template-columns: 1fr;
-  }
-}
 
 /* =========================================
    統計名單設定

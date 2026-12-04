@@ -60,7 +60,7 @@
 
       <p class="subtitle">
         <span class="viewer-only">輸入密碼即可查看最新的人數統計與名單；可記住這台裝置，下次開啟自動載入。</span>
-        <span class="admin-only">匯入點名報表與受浸報表後，資料會保存在目前瀏覽器；下次開啟可自動接續分析。</span>
+        <span class="admin-only">匯入點名報表後，資料會保存在目前瀏覽器；下次開啟可自動接續分析。</span>
       </p>
 
       <button
@@ -103,7 +103,7 @@
 
 
     <!-- =========================
-         匯入點名報表 / 受浸報表
+         匯入點名報表
     ========================== -->
 
     <section
@@ -114,24 +114,8 @@
       <div class="upload-copy">
 
         <h2>
-          匯入點名報表／受浸報表
+          匯入點名報表
         </h2>
-
-        <p>
-          先匯入點名系統匯出的
-          <strong>點名報表</strong>；
-          如需顯示受浸日期與判斷初信，再匯入
-          <strong>受浸報表</strong>。
-          第一次匯入後會保存在目前瀏覽器；之後開啟可自動載入，也可隨時匯入新檔更新。
-        </p>
-
-        <p class="privacy">
-          <span aria-hidden="true">
-            🔒
-          </span>
-
-          資料使用瀏覽器本機儲存（IndexedDB / localStorage），不會上傳至 GitHub 或其他伺服器。
-        </p>
 
       </div>
 
@@ -164,37 +148,12 @@
         </div>
 
 
-        <div class="upload-item">
-          <div class="upload-item-title">受浸報表</div>
-
-          <label
-            class="file-button secondary"
-            for="baptismFileInput"
-          >
-            匯入受浸報表
-          </label>
-
-          <input
-            id="baptismFileInput"
-            type="file"
-            accept=".xls,.xlsx,.xlsm"
-            hidden
-          />
-
-          <p
-            class="file-name"
-            id="baptismFileName"
-          >
-            尚未選擇受浸報表
-          </p>
-        </div>
-
       </div>
 
 
       <details class="vault-admin" id="vaultAdmin" hidden>
         <summary>管理者：產生網站資料檔</summary>
-        <p>用目前匯入的點名報表（及受浸報表）產生加密檔 <code>data.enc</code>。下載後放進網站資料夾、覆蓋舊檔，再從 VS Code 提交推送即可。密碼不會寫進任何檔案，請自行妥善保管。</p>
+        <p>用目前匯入的點名報表產生加密檔 <code>data.enc</code>。下載後放進網站資料夾、覆蓋舊檔，再從 VS Code 提交推送即可。密碼不會寫進任何檔案，請自行妥善保管。</p>
         <div class="vault-admin-fields">
           <input id="adminPassword" class="vault-input" type="password" autocomplete="new-password" placeholder="密碼（至少 10 個字）" aria-label="設定密碼" />
           <input id="adminPassword2" class="vault-input" type="password" autocomplete="new-password" placeholder="再輸入一次密碼" aria-label="確認密碼" />
@@ -431,7 +390,6 @@
                 <tr>
                   <th>大區</th>
                   <th>總人數</th>
-                  <th>初信</th>
                   <th>週週聚會</th>
                   <th>常聚會</th>
                   <th>偶聚會</th>
@@ -471,10 +429,6 @@
         <div class="analysis-filter-native" aria-hidden="true">
           <select id="districtFilter"><option value="">全部</option></select>
           <select id="smallDistrictFilter"><option value="">全部</option></select>
-          <select id="newBelieverFilter">
-            <option value="">全部</option><option value="yes">初信</option>
-            <option value="no">非初信</option><option value="unknown">日期不明</option>
-          </select>
           <details id="groupMultiSelect"><summary id="groupFilterSummary">全部</summary><div id="groupFilterOptions"></div></details>
           <button id="clearGroupFilter" type="button"></button><button id="closeGroupFilter" type="button"></button>
           <details id="statusMultiSelect"><summary id="statusFilterSummary">全部</summary><div id="statusFilterOptions"></div></details>
@@ -802,10 +756,6 @@
               <div id="peopleStatusOptions" class="ios-filter-buttons people-area-button-list" aria-label="人員明細專用聚會情況複選"></div>
             </div>
 
-            <div class="people-button-group hidden" id="analysisBelieverRow">
-              <span class="area-button-label">初信</span>
-              <div id="analysisBelieverButtons" class="ios-filter-buttons people-area-button-list"></div>
-            </div>
 
 
           </div>
