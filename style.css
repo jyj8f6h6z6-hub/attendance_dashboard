@@ -2025,3 +2025,20 @@ body.admin-mode .viewer-only { display: none !important; }
   .people-sort-item { flex-wrap: wrap; }
   .people-sort-select[data-sort-field] { flex-basis: calc(100% - 140px); }
 }
+
+/* 名單框右下角：目前看到第幾人 */
+.people-table-frame { position: relative; }
+.people-scroll-indicator {
+  margin-top: 6px;
+  text-align: right;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  white-space: nowrap;
+}
+.people-scroll-indicator.hidden { display: none; }
+@media (min-width: 1024px) {
+  .people-scroll-indicator { font-size: 14px; }
+}

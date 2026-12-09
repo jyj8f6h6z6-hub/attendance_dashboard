@@ -3405,6 +3405,46 @@
       : '';
     els.peopleBody.insertAdjacentHTML('beforeend',next.map(p=>`<tr>${view.columns.map(c=>`<td class="col-${c[0]}">${c[2](p)}</td>`).join('')}</tr>`).join('')+more);
     observePeopleMore();
+    schedulePeopleScrollIndicator();
+  }
+  // 名單框右下角：目前看到第幾人／篩選後共幾人（依目前排序，第一列為 1）
+  let peopleIndicatorFrame=0;
+  function schedulePeopleScrollIndicator(){
+    if(peopleIndicatorFrame)return;
+    peopleIndicatorFrame=requestAnimationFrame(()=>{peopleIndicatorFrame=0;updatePeopleScrollIndicator();});
+  }
+  function updatePeopleScrollIndicator(){
+    const indicator=$('peopleScrollIndicator');
+    const wrap=els.peopleBody.closest('.people-table-wrap');
+    if(!indicator || !wrap)return;
+    const total=peopleRowsView.rows.length;
+    if(!total){indicator.classList.add('hidden');return;}
+    const allShown=peopleRowsView.shown>=total;
+    if(allShown && wrap.scrollHeight<=wrap.clientHeight+1){
+      indicator.textContent=`共 ${total} 人`;
+      indicator.classList.remove('hidden');
+      return;
+    }
+    // 找出名單框內最下面那一列（完整看到的）；列數多，用二分搜尋
+    const rows=els.peopleBody.children;
+    const count=Math.min(peopleRowsView.shown,rows.length);
+    const bottom=wrap.getBoundingClientRect().bottom-(wrap.offsetHeight-wrap.clientHeight)+1;
+    let low=0,high=count-1,last=0;
+    while(low<=high){
+      const mid=(low+high)>>1;
+      if(rows[mid].getBoundingClientRect().bottom<=bottom){last=mid+1;low=mid+1;}
+      else high=mid-1;
+    }
+    indicator.textContent=`第 ${Math.max(1,last)} 人／共 ${total} 人`;
+    indicator.classList.remove('hidden');
+  }
+  {
+    const wrap=els.peopleBody.closest('.people-table-wrap');
+    if(wrap){
+      wrap.addEventListener('scroll',schedulePeopleScrollIndicator,{passive:true});
+      window.addEventListener('resize',schedulePeopleScrollIndicator);
+      if(typeof globalThis.ResizeObserver==='function')new ResizeObserver(schedulePeopleScrollIndicator).observe(wrap);
+    }
   }
   function observePeopleMore(){
     if(typeof globalThis.IntersectionObserver!=='function')return;
