@@ -770,6 +770,32 @@
     const weekly12Cols =
       state.dateColumns.slice(-12);
 
+    /*
+     * v1.11.0：去年、前年第三季（9–12 月）平均。
+     * 年份依資料最新一週的年份 Y：去年＝Y-1、前年＝Y-2。
+     * 每人＝該期間出席週數 ÷ 該期間已匯入的週數（0～1）；沒有週次時為 null（顯示「—」）。
+     */
+    const latestYear =
+      state.dateColumns.length
+        ? state.dateColumns[state.dateColumns.length - 1].date.getFullYear()
+        : null;
+    const q3Columns = year =>
+      year === null
+        ? []
+        : state.dateColumns.filter(
+            item => item.date.getFullYear() === year && getCustomQuarter(item.date).quarter === 3
+          );
+    const q3LastCols = q3Columns(latestYear === null ? null : latestYear - 1);
+    const q3PrevCols = q3Columns(latestYear === null ? null : latestYear - 2);
+    state.q3Info = {
+      last: { year: latestYear === null ? null : latestYear - 1, weeks: q3LastCols.length },
+      prev: { year: latestYear === null ? null : latestYear - 2, weeks: q3PrevCols.length }
+    };
+    const q3Average = (row, cols) =>
+      cols.length
+        ? cols.reduce((sum, x) => sum + (isAttendance(row[x.col]) ? 1 : 0), 0) / cols.length
+        : null;
+
 
     state.people =
       state.rows
@@ -902,6 +928,12 @@
                   : 0,
 
               totalAttendance,
+
+              q3Last:
+                q3Average(row, q3LastCols),
+
+              q3Prev:
+                q3Average(row, q3PrevCols),
 
               lastAttendanceDate,
 
@@ -3195,7 +3227,9 @@
     ['lastAttendanceDate','最近一次聚會日期',p=>p.lastAttendanceDate ? fmtDate(p.lastAttendanceDate) : '—'],
     ['recentAttendance','近期出席',p=>`${p.recentAttendance} / ${p.recentWeeks}`],
     ['recentRate','近期出席率',p=>`${(p.recentRate * 100).toFixed(1)}%`],
-    ['totalAttendance','全部出席',p=>p.totalAttendance]
+    ['totalAttendance','全部出席',p=>p.totalAttendance],
+    ['q3Last','去年Q3平均',p=>p.q3Last===null||p.q3Last===undefined?'—':p.q3Last.toFixed(2)],
+    ['q3Prev','前年Q3平均',p=>p.q3Prev===null||p.q3Prev===undefined?'—':p.q3Prev.toFixed(2)]
   ];
   const defaultPeopleColumnIds = PEOPLE_COLUMNS.map(c=>c[0]);
   // 預設不顯示的欄位（可在「欄位設定」打開）；已自訂過欄位的人維持自己的設定。
@@ -3217,6 +3251,7 @@
       const visible=saved.visible.filter(id=>defaultPeopleColumnIds.includes(id));
       // 新增欄位在舊版已儲存的欄位偏好中也預設顯示，其他偏好不變。
       if (!saved.order.includes('rank') && !visible.includes('rank')) visible.splice(Math.min(2,visible.length),0,'rank');
+      ['q3Last','q3Prev'].forEach(id=>{ if(!saved.order.includes(id) && !visible.includes(id)) visible.push(id); });
       return {order,visible:visible.length ? visible : [...defaultVisibleColumnIds]};
     } catch(_){return {order:[...defaultPeopleColumnIds],visible:[...defaultVisibleColumnIds]};}
   }
@@ -3230,7 +3265,7 @@
     }).join('');
   }
   // v1.1.7：排序僅影響人員明細，並依欄位 ID 而非畫面位置判斷。
-  const PEOPLE_SORT_FIELDS = new Set(['district','smallDistrict','rank','lastAttendanceDate','recentAttendance','recentRate','totalAttendance']);
+  const PEOPLE_SORT_FIELDS = new Set(['district','smallDistrict','rank','lastAttendanceDate','recentAttendance','recentRate','totalAttendance','q3Last','q3Prev']);
   // 文字欄位：第一次點由小到大（大區依一、二、三…；小區依自然數字 1-1…1-9、1-10）
   const PEOPLE_TEXT_SORT = new Set(['district','smallDistrict','rank']);
   const CN_NUM = {一:1,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10};
@@ -3287,6 +3322,7 @@
       return date instanceof Date && Number.isFinite(date.getTime()) ? date.getTime() : null;
     }
     if(PEOPLE_TEXT_SORT.has(id)) return String(person[id] || '').trim() || null;
+    if(person[id]===null || person[id]===undefined) return null; // 沒有資料（—）排最後
     const value=Number(person[id]);
     return Number.isFinite(value) ? value : null;
   }
@@ -3308,7 +3344,11 @@
       const active=multi ? true : peopleSort.id===id;
       const direction=multi ? multi.direction : peopleSort.direction;
       const arrow=active ? `${multi?'①②③'[level]:''}${direction==='desc'?'▼':'▲'}` : '↕';
-      return `<th class="col-${id}" aria-sort="${active?(direction==='desc'?'descending':'ascending'):'none'}"><button type="button" class="people-sort-button${active?' is-active':''}" data-people-sort="${id}" title="點擊排序${label}（會清除多層次排序）">${label} <span aria-hidden="true">${arrow}</span></button></th>`;
+      // 去年／前年Q3平均：滑鼠提示實際期間
+      const q3=id==='q3Last'?state.q3Info?.last:id==='q3Prev'?state.q3Info?.prev:null;
+      const period=q3&&q3.year!==null?`${q3.year} 年 9–12 月（${q3.weeks} 週）`:'';
+      const tip=period?`${period}｜點擊排序`:`點擊排序${label}（會清除多層次排序）`;
+      return `<th class="col-${id}" aria-sort="${active?(direction==='desc'?'descending':'ascending'):'none'}"${period?` title="${period}"`:''}><button type="button" class="people-sort-button${active?' is-active':''}" data-people-sort="${id}" title="${tip}">${label} <span aria-hidden="true">${arrow}</span></button></th>`;
     }).join('');
     const rows=[...visible];
     if(peopleMultiSort.length){

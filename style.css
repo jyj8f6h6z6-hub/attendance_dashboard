@@ -225,7 +225,9 @@ tbody tr:hover td { background: #fafcfc; }
 #districtTable td:not(:first-child),
 #peopleTable .col-recentAttendance,
 #peopleTable .col-recentRate,
-#peopleTable .col-totalAttendance {
+#peopleTable .col-totalAttendance,
+#peopleTable .col-q3Last,
+#peopleTable .col-q3Prev {
   text-align: right;
 }
 
